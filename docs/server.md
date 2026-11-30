@@ -6,6 +6,8 @@ NAS 需要 Docker Engine、Docker Compose 和到 B 站的网络连接。HTTPS �
 
 ```dotenv
 BILI_PUBLIC_HOST=your-nas.example.ts.net
+# 多个 HTTPS 入口时，填写其他域名，以逗号分隔。
+BILI_ADDITIONAL_HOSTS=bili.example.com
 BILI_BIND_PORT=18743
 ```
 
@@ -18,6 +20,10 @@ sudo tailscale serve --bg --https=8443 http://127.0.0.1:18743
 ```
 
 Compose 只绑定 NAS 的回环地址。Tailscale Serve 提供 HTTPS 并使用 tailnet 的访问规则。启用 HTTPS 可能需要 tailnet 管理员确认。[Tailscale Serve 文档](https://tailscale.com/docs/features/tailscale-serve)
+
+已有反向代理或隧道时，可给字幕服务单独配置公网域名，例如 `bili.example.com`，并把它转发到 NAS 的 `http://127.0.0.1:18743`。将该域名加入允许列表，从客户端打开 `https://bili.example.com/healthz` 验证。2.0.6 起，健康检查包含 `"service":"bili-cc"`，Android 用它识别自动发现的 HTTPS 端口。
+
+迁移项目目录时，复制 `.env`，以其中的绑定端口为准，并保持 Compose 项目名 `bili-cc-server`。使用 NAS 的图形界面部署时，也检查它填写的项目名和环境变量，避免覆盖文件里的值。迁移后分别验证每个入口的 `/healthz`，并用 `systemctl status bili-cc-lan.socket` 检查局域网监听。
 
 ## 运行和维护
 

@@ -25,7 +25,8 @@ final class RouteStore {
 
         Route(String name, String url, String ip) {
             this.name = name.trim();
-            this.url = HttpUrl.get(url.trim());
+            String address = url.trim();
+            this.url = HttpUrl.get(address.contains("://") ? address : "https://" + address);
             if (this.name.isEmpty() || this.name.length() > 40 || !this.url.isHttps()
                     || !this.url.encodedPath().equals("/") || this.url.query() != null
                     || this.url.fragment() != null || !this.url.username().isEmpty()
@@ -33,6 +34,21 @@ final class RouteStore {
                 throw new IllegalArgumentException("需要名称和 HTTPS 根地址。");
             }
             this.address = ip.trim().isEmpty() ? null : InetAddresses.parseNumericAddress(ip.trim());
+        }
+
+        private Route(String name, HttpUrl url, InetAddress address) {
+            this.name = name;
+            this.url = url;
+            this.address = address;
+        }
+
+        List<Route> serviceCandidates() {
+            List<Route> candidates = new ArrayList<>(3);
+            candidates.add(this);
+            for (int port : new int[]{443, 8443}) {
+                if (port != url.port()) candidates.add(new Route(name, url.newBuilder().port(port).build(), address));
+            }
+            return candidates;
         }
 
         String ip() {

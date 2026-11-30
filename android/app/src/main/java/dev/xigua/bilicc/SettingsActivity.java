@@ -31,7 +31,7 @@ public final class SettingsActivity extends Screen {
             view = Ui.panel(activity);
             order = Ui.text(activity, "", 16, Ui.TEXT, true);
             name = Ui.field(activity, "名称，如 局域网", InputType.TYPE_CLASS_TEXT);
-            url = Ui.field(activity, "https://nas.example.com/", URI_INPUT);
+            url = Ui.field(activity, "bili.example.com 或 HTTPS 地址", URI_INPUT);
             ip = Ui.field(activity, "如 192.168.1.20", URI_INPUT);
             name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
             url.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2048)});
@@ -68,7 +68,7 @@ public final class SettingsActivity extends Screen {
         Ui.add(page, top, 0);
         Ui.add(page, Ui.heading(this, "连接设置", 30), 16);
 
-        status = Ui.text(this, "主用连接不可达时，会自动尝试下方的备用连接。", 15, Ui.MUTED, false);
+        status = Ui.text(this, "可直接填写服务域名。App 会尝试常用 HTTPS 端口，再检查备用连接。", 15, Ui.MUTED, false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Ui.add(page, status, 6);
         cards = Ui.column(this);
@@ -175,7 +175,8 @@ public final class SettingsActivity extends Screen {
             RouteStore.Route route = row.route();
             connectionNotice(row, "正在测试 " + route.name + "…", Ui.MUTED);
             runTask(() -> app().api.call(Collections.singletonList(route), "/healthz", null),
-                    reply -> connectionNotice(row, route.name + " 可用 · 服务 " + reply.data.optString("version"), Ui.SUCCESS),
+                    reply -> connectionNotice(row, route.name + " 可用 · HTTPS " + reply.route.url.port()
+                            + " · 服务 " + reply.data.optString("version"), Ui.SUCCESS),
                     error -> connectionNotice(row, route.name + " · " + Ui.message(error), Ui.ERROR));
         } catch (IllegalArgumentException error) {
             connectionNotice(row, "请输入有效的名称、HTTPS 根地址及可选的连接 IP。", Ui.ERROR);

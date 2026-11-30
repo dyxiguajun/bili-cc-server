@@ -1,8 +1,10 @@
 from contextlib import AsyncExitStack
 import json
 from pathlib import Path
+import os
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import httpx
 
@@ -34,6 +36,19 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             transport=httpx.ASGITransport(app=app or self.app),
             base_url="https://localhost", headers=HEADERS, cookies=cookies,
         ))
+
+    async def test_health_identifies_service_on_each_configured_host(self):
+        with patch.dict(os.environ, {
+            "BILI_PUBLIC_HOST": "tail.example.ts.net",
+            "BILI_ADDITIONAL_HOSTS": " bili.example.com, OTHER.example.com, * ",
+        }):
+            browser = await self.browser(await self.start_app())
+        for host in ("localhost", "tail.example.ts.net:8443", "bili.example.com", "other.example.com"):
+            health = await browser.get("/healthz", headers={"Host": host})
+            self.assertEqual(health.status_code, 200)
+            self.assertEqual(health.json()["service"], "bili-cc")
+        denied = await browser.get("/healthz", headers={"Host": "unconfigured.example.com"})
+        self.assertEqual(denied.status_code, 400)
 
     def upstream(self, request):
         host, path = request.url.host, request.url.path

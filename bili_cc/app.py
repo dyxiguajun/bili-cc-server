@@ -110,8 +110,8 @@ def create_app(data_dir=None, transport=None):
         docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan,
     )
     hosts = ["localhost", "127.0.0.1", "testserver"]
-    if host := os.environ.get("BILI_PUBLIC_HOST"):
-        hosts.append(host)
+    configured = (os.environ.get("BILI_PUBLIC_HOST", ""), *os.environ.get("BILI_ADDITIONAL_HOSTS", "").split(","))
+    hosts.extend(host.strip().lower() for host in configured if re.fullmatch(r"[a-zA-Z0-9.-]+", host.strip()))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
     @app.middleware("http")
@@ -157,7 +157,7 @@ def create_app(data_dir=None, transport=None):
     async def health():
         with app.state.sessions.connect() as db:
             db.execute("SELECT 1 FROM sessions LIMIT 1").fetchone()
-        return {"status": "ok", "version": VERSION}
+        return {"status": "ok", "version": VERSION, "service": "bili-cc"}
 
     @app.get("/")
     async def index():

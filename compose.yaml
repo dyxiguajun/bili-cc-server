@@ -1,7 +1,7 @@
 name: bili-cc-server
 services:
   app:
-    image: bili-cc-server:2.0.5
+    image: bili-cc-server:2.0.6
     build: .
     init: true
     restart: unless-stopped
@@ -10,6 +10,7 @@ services:
       - "127.0.0.1:${BILI_BIND_PORT:-18743}:8000"
     environment:
       BILI_PUBLIC_HOST: ${BILI_PUBLIC_HOST:-}
+      BILI_ADDITIONAL_HOSTS: ${BILI_ADDITIONAL_HOSTS:-}
     volumes:
       - session_data:/var/lib/bili-cc
     read_only: true

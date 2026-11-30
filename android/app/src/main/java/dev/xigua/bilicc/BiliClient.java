@@ -8,7 +8,9 @@ import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLException;
 import okhttp3.Call;
@@ -24,6 +26,7 @@ import org.json.JSONObject;
 final class BiliClient {
     static final long ACTION_TIMEOUT_MS = 29_000;
     private static final int CONNECTION_PROBE_MS = 2_600;
+    private static final int DISCOVERY_PROBE_MS = 1_400;
     private static final int MAX_RESPONSE_BYTES = 9 * 1024 * 1024;
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
 
@@ -76,31 +79,64 @@ final class BiliClient {
         long deadline = SystemClock.elapsedRealtime() + ACTION_TIMEOUT_MS;
         boolean tlsError = false;
         boolean incompatible = false;
-        for (RouteStore.Route route : routes) {
-            if (Thread.currentThread().isInterrupted() || deadline <= SystemClock.elapsedRealtime()) break;
-            OkHttpClient client = route.address == null ? base : base.newBuilder()
-                    .dns(host -> host.equals(route.url.host()) ? Collections.singletonList(route.address) : base.dns().lookup(host))
-                    .build();
-            try {
-                JSONObject health = request(client, route, "/healthz", null, deadline, CONNECTION_PROBE_MS);
-                if (!"ok".equals(health.optString("status")) || health.optString("version").isEmpty()) {
-                    incompatible = true;
+        Set<String> configured = new HashSet<>();
+        for (RouteStore.Route route : routes) configured.add(endpointKey(route));
+        Set<String> checked = new HashSet<>();
+        connections:
+        for (RouteStore.Route preferred : routes) {
+            for (RouteStore.Route route : preferred.serviceCandidates()) {
+                if (Thread.currentThread().isInterrupted() || deadline <= SystemClock.elapsedRealtime()) break connections;
+                boolean automatic = route != preferred;
+                String key = endpointKey(route);
+                if ((automatic && configured.contains(key)) || !checked.add(key)) continue;
+                OkHttpClient client = route.address == null ? base : base.newBuilder()
+                        .dns(host -> host.equals(route.url.host())
+                                ? Collections.singletonList(route.address) : base.dns().lookup(host))
+                        .build();
+                JSONObject health;
+                try {
+                    OkHttpClient probe = client.newBuilder().cookieJar(CookieJar.NO_COOKIES).build();
+                    health = request(probe, route, "/healthz", null, deadline,
+                            automatic ? DISCOVERY_PROBE_MS : CONNECTION_PROBE_MS);
+                    if (!matchesService(health, automatic)) {
+                        incompatible |= !automatic;
+                        continue;
+                    }
+                } catch (SSLException rejected) {
+                    tlsError |= !automatic;
+                    continue;
+                } catch (JSONException | Failure invalid) {
+                    incompatible |= !automatic;
+                    continue;
+                } catch (IOException unreachable) {
                     continue;
                 }
-                JSONObject data = path.equals("/healthz") ? health
-                        : request(client, route, path, post, deadline, ACTION_TIMEOUT_MS);
-                return new Reply(route, data);
-            } catch (SSLException rejected) {
-                tlsError = true;
-            } catch (JSONException invalid) {
-                incompatible = true;
-            } catch (IOException unreachable) {
-                // A configured route is unreachable. Try the next HTTPS route.
+                try {
+                    JSONObject data = path.equals("/healthz") ? health
+                            : request(client, route, path, post, deadline, ACTION_TIMEOUT_MS);
+                    return new Reply(route, data);
+                } catch (SSLException rejected) {
+                    tlsError = true;
+                } catch (JSONException invalid) {
+                    incompatible = true;
+                } catch (IOException unreachable) {
+                    // The endpoint disappeared after the probe. Continue with the next route.
+                }
             }
         }
         if (tlsError) throw new Failure("tls", "无法校验服务证书。请核对 HTTPS 域名和连接 IP。");
         if (incompatible) throw new Failure("server", "连接地址未返回 Bili CC 服务响应。");
-        throw new Failure("network", "连不上 NAS。请检查局域网，或连接 Tailscale 后重试。");
+        throw new Failure("network", "连不上字幕服务。请检查局域网、Tailscale 或公网地址。");
+    }
+
+    private static String endpointKey(RouteStore.Route route) {
+        return route.url + "|" + route.ip();
+    }
+
+    private static boolean matchesService(JSONObject health, boolean automatic) {
+        String service = health.optString("service");
+        return "ok".equals(health.optString("status")) && !health.optString("version").isEmpty()
+                && ("bili-cc".equals(service) || (!automatic && service.isEmpty()));
     }
 
     static List<RouteStore.Route> routesForHost(RouteStore.Route first, List<RouteStore.Route> available) {
