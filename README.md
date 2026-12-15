@@ -7,13 +7,17 @@
 <p align="center">在 NAS 上跑一套字幕服务，Chrome、Android 和网页都能用。</p>
 
 <p align="center">
-  <a href="docs/server.md">部署服务</a> ·
+  <a href="#网页提取">网页提取</a> ·
+  <a href="#部署到-nas">快速部署</a> ·
   <a href="extension/README.md">Chrome</a> ·
   <a href="android/README.md">Android</a> ·
+  <a href="#开发与测试">开发与测试</a> ·
   <a href="https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行">在一台电脑上运行</a>
 </p>
 
-把服务部署在自己的 NAS 或 Linux 主机上，多个客户端可以共用这个地址。平时只在一台电脑上粘贴链接、复制字幕或下载 SRT，可以直接[启动 Bili CC Extractor 本机版](https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行)。
+把 **Bili CC Server** 部署在自己的 NAS 或 Linux 主机上，多个客户端就能共用同一个服务地址。它读取 B 站视频已有的字幕轨，不会把音频转写成字幕。
+
+平时只在一台电脑上粘贴链接、复制字幕或下载 SRT，可以直接用另一个仓库的 [Bili CC Extractor 本机版](https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行)，无需部署本服务。
 
 ## 选一个入口
 
@@ -21,9 +25,23 @@
 | --- | --- |
 | **Chrome** | 打开 B 站视频，点工具栏里的 Bili CC 图标。提取成功后默认复制到剪贴板，可在浮窗里预览和换字幕轨。 |
 | **Android** | 在 B 站点「分享 → 更多 → Bili CC 字幕」，直接复制中文字幕。也可以在 App 里手动提取并下载 SRT。[实机演示](#android-实机演示) |
-| **网页** | 打开服务地址，粘贴视频链接或 BV 号。适合临时提取或下载 SRT。 |
+| **网页** | 打开服务地址，粘贴视频链接或 BV 号。适合临时提取或下载 SRT。[查看界面](#网页提取) |
 
 部分字幕需要登录后才能看到。网页和 Chrome 浮窗可用哔哩哔哩 App 扫码，登录后再选择要提取的字幕轨。
+
+## 网页提取
+
+![Bili CC 网页的未登录界面：上方输入视频链接或 BV 号，下方预览字幕、下载 SRT 或复制文本](docs/images/web.webp)
+
+*浅色模式，背景为 David Revoy 的 [Adventure](https://commons.wikimedia.org/wiki/File:2018-07-01_Adventure_by-David-Revoy.jpg)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。*
+
+1. 打开[部署好的服务](#部署到-nas)，粘贴视频链接、BV 号或含短链接的分享文本。多分 P 视频请复制对应分 P 的链接，保留 `?p=2` 这样的参数。
+2. 点「提取并复制」或按 `Enter`。若提示登录，点「登录 B 站」，用哔哩哔哩 App 扫码确认后，再点一次「提取并复制」。
+3. 在下方核对视频标题、分 P 和字幕行数。有多条字幕轨时，切换「字幕语言」会重新提取并复制。要保留时间轴，点「下载 SRT」。
+
+如果浏览器拦截了自动复制，点「复制字幕」。仍未获授权时，网页会选中全文，用系统的复制命令即可。
+
+电脑和手机都采用单列布局。点右上角的半圆图标，可选「跟随系统」「浅色」或「深色」。刷新页面会随机更换插画，阅读和切换字幕时背景保持不变。点页脚的「壁纸 · 作者名」可查看作品和许可。
 
 ## Android 实机演示
 
@@ -41,8 +59,51 @@
 
 ## 部署到 NAS
 
-按[部署说明](docs/server.md)在 NAS 或 Linux 上启动 Docker Compose，配置 HTTPS 入口。用浏览器打开服务地址，确认网页能提取字幕，再把同一个 HTTPS 根地址填到 Chrome 或 Android。局域网和 Tailscale 可以同时使用，见[局域网配置](ops/lan/README.md)。
+准备一台能访问 B 站的 NAS 或 Linux 主机，安装 Docker Engine 和 Docker Compose。
 
-开发者可查阅 [Web 与 Android 界面规范](docs/ui.md)。
+```sh
+git clone https://github.com/dyxiguajun/bili-cc-server.git
+cd bili-cc-server
+```
 
-本仓库代码使用 [MIT 许可](LICENSE)。
+按[部署说明](docs/server.md)在仓库目录创建 `.env`，将 `BILI_PUBLIC_HOST` 设为访问服务的域名。以下命令使用默认端口：
+
+```sh
+docker compose up --build -d --wait
+curl --fail http://127.0.0.1:18743/healthz
+```
+
+返回 `"status":"ok"` 表示服务已启动。默认端口只绑定主机回环地址。按[部署说明](docs/server.md)配置 HTTPS 入口并限制访问范围，用浏览器打开服务地址，确认网页能提取字幕，再把同一个 HTTPS 根地址填到 Chrome 或 Android。局域网和 Tailscale 可以同时使用，见[局域网配置](ops/lan/README.md)。
+
+扫码后，服务端会为当前会话保存 B 站登录凭据。只在自己信任的服务上登录；在共享设备上用完后，记得点「退出登录」。
+
+## 开发与测试
+
+在仓库根目录使用 Python 3.12。网页由服务端直接提供，无需单独构建。
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m uvicorn bili_cc.app:app --host 127.0.0.1 --port 18743
+```
+
+打开 <http://localhost:18743/> 查看页面。若本机已用 Compose 启动服务，请换一个开发端口。
+
+未安装 Playwright 时会跳过[网页测试](tests/test_web.py)。如已安装 Chrome，在另一个终端的仓库根目录运行：
+
+```sh
+.venv/bin/python -m pip install playwright
+BILI_CC_TEST_CHANNEL=chrome .venv/bin/python tests/test_web.py -v
+```
+
+测试使用模拟的登录、字幕和剪贴板，不需要真实账号。没有 Chrome 时可运行 `.venv/bin/python -m playwright install chromium`，再执行 `.venv/bin/python tests/test_web.py -v`。
+
+修改界面前可查阅 [Web 与 Android 界面规范](docs/ui.md)。[反馈问题](https://github.com/dyxiguajun/bili-cc-server/issues)时请附上客户端版本和复现步骤，截图中请遮住服务地址、二维码和账号信息。
+
+## 许可与致谢
+
+本仓库代码使用 [MIT 许可](LICENSE)。随网页分发的插画和字体保留各自的许可：
+
+- David Revoy 的插画采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，Tyson Tan 的 [Krita 吉祥物 Kiki 插画](https://krita.org/en/about/mascot/)采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。详见[逐幅作品、作者、原图和许可清单](web/xigua-art/catalogue.json)。图片经缩放、转换为 WebP，显示时按屏幕比例裁切并调整明暗；BY-SA 作品的处理版本沿用相同许可。
+- [Inter](web/xigua-art/Inter-OFL.txt) 和 [Noto Sans SC](web/xigua-art/noto/OFL.txt) 均采用 SIL Open Font License 1.1。字体随服务提供，中文按需加载字形子集。

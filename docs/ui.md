@@ -1,8 +1,12 @@
 # Bili CC 界面规范
 
-Bili CC 的主任务是提取字幕、快速复制和继续阅读。Web、Android 和扩展共用薰衣草紫品牌色与同一款图标。Web、Android 的页面分组参考 ColorOS，把输入、字幕、登录和设置分别做成清晰可扫读的区域。 [OPPO ColorOS 设计说明](https://www.oppo.com/en/newsroom/press/oppo-color-os-17/)
+Bili CC 的主任务是提取字幕、快速复制和继续阅读。Web、Android 和扩展共用同一款图标。网页把输入与预览上下排列，Android 的页面分组参考 [ColorOS](https://www.oppo.com/en/newsroom/press/oppo-color-os-17/)。
 
 ## 颜色
+
+Web 的正文、卡片、控件与焦点颜色见 [xigua-tokens.css](../web/xigua-tokens.css)，布局和反馈状态见 [style.css](../web/style.css)。默认跟随系统，也可在右上角切换浅色或深色。浏览器允许本地存储时会记住选择。插画无法加载时保留渐变背景；在高对比度、强制颜色或减少透明度模式下隐藏插画。
+
+Android 跟随系统主题，颜色定义在[浅色资源](../android/app/src/main/res/values/colors.xml)和[深色资源](../android/app/src/main/res/values-night/colors.xml)中：
 
 | 角色 | 浅色 | 深色 | 用途 |
 | --- | --- | --- | --- |
@@ -17,26 +21,26 @@ Bili CC 的主任务是提取字幕、快速复制和继续阅读。Web、Androi
 | 次级操作 / 文字 | `#EBE2FA` / `#452776` | `#403055` / `#EEDFFF` | 复制、测试连接 |
 | 成功 / 错误 | `#246447` / `#9D2846` | `#ACDABB` / `#FFB5C6` | 状态文案，配合实际文字 |
 
-Web 主题定义在 [style.css](../web/style.css)，Android 定义在 [浅色资源](../android/app/src/main/res/values/colors.xml)和[深色资源](../android/app/src/main/res/values-night/colors.xml)。两端跟随系统主题。调整颜色时同步检查两端的正文、次要文本、按钮文字和控件描边。正文目标对比度至少 4.5:1，控件描边至少 3:1。 [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+调整颜色时同步检查两端的正文、次要文本、按钮文字和控件描边。正文目标对比度至少 4.5:1，控件描边至少 3:1。 [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 
 ## 排版与尺寸
 
 | 项目 | Web | Android |
 | --- | --- | --- |
-| 页标题 | 30–48，随视口调整 | 30sp |
-| 卡片标题 | 18px | 19sp |
-| 正文与字幕 | 16px，字幕行高 1.8 | 16sp，字幕另加 4dp 行距 |
-| 表单标签与操作 | 14px | 14sp |
-| 页面间距 | 16px 起，卡片内 16–24px | 两侧 18dp，卡片内 16dp |
-| 圆角 | 卡片 24px，控件 14px | 卡片 24dp，控件 14dp |
-| 可点击区域 | 操作和选择控件至少 48px 高 | 至少 48dp × 48dp |
+| 页标题 | 1.625–2.125rem，随视口调整 | 30sp |
+| 卡片标题 | 1.0625rem | 19sp |
+| 正文与字幕 | 1rem，字幕行高 1.85 | 16sp，字幕另加 4dp 行距 |
+| 表单标签与操作 | 标签 1.0625rem，按钮 0.875–0.9375rem | 14sp |
+| 页面间距 | 两侧至少 0.75rem，卡片内 1.0625–1.1875rem | 两侧 18dp，卡片内 16dp |
+| 圆角 | 卡片 1.625rem，按钮为胶囊形 | 卡片 24dp，控件 14dp |
+| 可点击区域 | 操作和选择控件至少 2.75rem 高 | 至少 48dp × 48dp |
 
-默认使用系统字体与中文回退，字号跟随浏览器或 Android 字体设置。Web 保留可见键盘焦点。Android 保留原生控件、无障碍标签，以及系统栏、刘海和输入法的安全区。 [Android Views 无障碍指南](https://developer.android.com/guide/topics/ui/accessibility/views/apps-views)
+Web 使用本地提供的 Inter 和 Noto Sans SC，加载失败时回退到系统字体。字号跟随浏览器设置，保留可见键盘焦点。Android 保留系统字体设置、原生控件、无障碍标签，以及系统栏、刘海和输入法的安全区。 [Android Views 无障碍指南](https://developer.android.com/guide/topics/ui/accessibility/views/apps-views)
 
 ## 布局与交互
 
-- **Web** 在 760px 以上左侧放视频链接和提取操作，右侧放字幕预览。窄屏改为单列。字幕可滚动、选择和调整阅读区域高度。登录在当前页的原生对话框中完成，保留二维码保存和登录链接。
+- **Web** 在所有屏宽下都使用单列，最大宽度 48rem。视频输入和提取操作在上，字幕预览、复制与下载在下。字幕可滚动和选择。登录在当前页的原生对话框中完成，保留二维码保存和登录链接。
 - **Android** 顶栏放登录与连接设置。首页依次显示输入、提取、字幕信息和预览。复制与 SRT 放在长字幕前方。设置按主用／备用连接和分享模式分组，每条连接的测试结果显示在对应卡片里。
 - **动作层级** 用主按钮提交当前任务，用次级按钮放结果操作。退出、返回和下载等低频动作使用文字按钮。输入用可见标签，示例放在占位文字里。无结果时禁用复制与下载。
 - **状态反馈** 有提取中、成功、无字幕和错误。通过文字说明结果，颜色辅助区分。Android 分享入口沿用系统 Toast。二维码保留白底，避免深色模式影响扫描。
-- **动效** Web 按钮反馈 140ms，登录面板进入 260ms，跟随系统「减少动态效果」。Android 交互用原生按压反馈和系统过渡。
+- **动效** Web 按钮反馈 160ms，页面各区块依次入场，间隔 45ms。启用系统「减少动态效果」时停用这些动画。Android 交互用原生按压反馈和系统过渡。
