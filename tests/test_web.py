@@ -118,6 +118,75 @@ class WebTests(unittest.TestCase):
         self.assertTrue(link.evaluate('el => el.matches(":focus-visible")'))
         self.assertEqual(link.get_attribute("href"), "https://home.dyxiguajun.dpdns.org/")
 
+    def filtered_elements(self):
+        return self.page.evaluate("""[...document.querySelectorAll('body, body *')]
+            .filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
+                && getComputedStyle(el).backdropFilter !== 'none')
+            .map(el => el.id || el.tagName)""")
+
+    def test_drawer_theme_sync_and_slash_shortcut(self):
+        page = self.page
+        self.assertTrue(page.is_hidden('#theme'))
+        page.focus('#extract-button')
+        page.keyboard.press('Control+/')
+        self.assertEqual(page.evaluate('document.activeElement.id'), 'extract-button')
+        page.keyboard.press('/')
+        self.assertEqual(page.evaluate('document.activeElement.id'), 'video-url')
+        self.assertEqual(page.input_value('#video-url'), BV)
+        page.keyboard.press('End')
+        page.keyboard.press('/')
+        self.assertEqual(page.input_value('#video-url'), BV + '/')
+        page.click('[data-xg-settings-slot] .xg-settings-toggle')
+        page.wait_for_selector('#xg-settings[open]')
+        page.focus('.xg-drawer-close')
+        self.assertTrue(page.evaluate("""document.activeElement.dispatchEvent(new KeyboardEvent(
+            'keydown', {key: '/', bubbles: true, cancelable: true}))"""))
+        for mode, legacy in [('dark', 'dark'), ('auto', 'system'), ('light', 'light')]:
+            page.click(f'.xg-seg label:has(input[value="{mode}"])')
+            self.assertEqual(page.input_value('#theme'), legacy)
+            self.assertEqual(page.get_attribute('html', 'data-theme'), legacy)
+            self.assertEqual(page.evaluate('xiguaShell.getTheme()'), mode)
+        page.click('[data-xg-glass-switch]')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('#xg-settings', state='hidden')
+        self.assertEqual(self.filtered_elements(), ['xg-nav'])
+        page.select_option('#theme', 'dark', force=True)
+        self.assertTrue(page.is_checked('.xg-seg input[value="dark"]'))
+
+    def test_capsules_and_visible_targets(self):
+        page = self.page
+        page.click('#extract-button')
+        page.wait_for_selector('#subtitle')
+        self.assertEqual(page.get_attribute('#video-details', 'data-open'), 'true')
+        self.assertEqual(page.locator('.toolbar .output-actions').count(), 0)
+        for width in (1350, 390, 320, 319):
+            with self.subTest(width=width):
+                page.set_viewport_size({'width': width, 'height': 780})
+                field, clear, submit, actions, copy, save = [
+                    page.locator(selector).bounding_box() for selector in
+                    ('#video-url', '#clear-button', '#extract-button', '.output-actions', '#copy-button', '#srt-button')]
+                self.assertEqual(field['height'], 52)
+                self.assertEqual(clear['height'], 44)
+                self.assertEqual(clear['y'] - field['y'], 4)
+                self.assertEqual(field['x'] + field['width'] - clear['x'] - clear['width'], 4)
+                self.assertEqual(submit['width'], field['width'])
+                self.assertEqual(submit['y'] - field['y'] - field['height'], 12)
+                self.assertGreaterEqual(submit['height'], 48)
+                self.assertAlmostEqual(copy['width'], save['width'], delta=.02)
+                self.assertEqual(copy['height'], save['height'])
+                self.assertEqual(copy['x'], actions['x'])
+                self.assertAlmostEqual(save['x'] + save['width'], actions['x'] + actions['width'], delta=.02)
+                self.assertEqual(copy['y'] == save['y'], width >= 320)
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+                small = page.locator('button:visible, select:visible, a[href]:visible, textarea:visible').evaluate_all(
+                    """els => els.filter(el => Math.min(el.offsetHeight, el.offsetWidth) < 44)
+                        .map(el => el.id || el.outerHTML)""")
+                self.assertEqual(small, [])
+        page.fill('#video-url', '分享文案\n' + BV + '\n第三行')
+        self.assertGreater(page.locator('#video-url').bounding_box()['height'], 52)
+        self.assertEqual(page.eval_on_selector('#video-url', 'el => getComputedStyle(el).borderRadius'), '26px')
+        self.assertEqual(page.eval_on_selector('#clear-button', 'el => getComputedStyle(el).borderRadius'), '22px')
+
     def test_shared_navigation_and_glass_do_not_move_the_workspace(self):
         page = self.page
         self.assertEqual(page.locator('#xg-nav a').count(), 6)
@@ -127,6 +196,7 @@ class WebTests(unittest.TestCase):
         for width in (1350, 390, 320):
             with self.subTest(width=width):
                 page.set_viewport_size({"width": width, "height": 640})
+                self.assertEqual(self.filtered_elements(), [])
                 nav = page.locator('#xg-nav').bounding_box()
                 form = page.locator('#extract-form').bounding_box()
                 self.assertGreater(page.locator('h1').bounding_box()['y'], nav['y'] + nav['height'])
@@ -135,8 +205,9 @@ class WebTests(unittest.TestCase):
                   window.dispatchEvent(new StorageEvent('storage', {key: 'xigua-liquid-glass'}));
                 }''')
                 for theme in ('dark', 'light'):
-                    page.select_option('#theme', theme)
+                    page.select_option('#theme', theme, force=True)
                     page.wait_for_selector(f'html[data-liquid-glass="{theme}"]', state='attached')
+                    self.assertEqual(self.filtered_elements(), ['xg-nav'])
                     self.assertEqual(page.locator('#xg-nav').bounding_box(), nav)
                     self.assertEqual(page.locator('#extract-form').bounding_box(), form)
                     self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
@@ -224,9 +295,22 @@ class WebTests(unittest.TestCase):
         polls = []
         page.on('request', lambda req: polls.append(req.url) if req.url.endswith('/login/poll') else None)
         page.clock.install()
+        page.eval_on_selector('#qr-image', """img => {
+            const decode = img.decode.bind(img);
+            img.decode = async () => {
+                await decode();
+                await new Promise(resolve => { window.finishDecode = resolve; });
+            };
+        }""")
         page.click('#logout-button')
         page.click('#login-button')
+        page.wait_for_function("() => typeof window.finishDecode === 'function'")
+        self.assertEqual(page.get_attribute('#qr-reveal', 'data-open'), 'false')
+        self.assertTrue(page.is_hidden('#qr-actions'))
+        page.evaluate("finishDecode()")
         page.wait_for_selector('#qr-save')
+        self.assertEqual(page.get_attribute('#qr-reveal', 'data-open'), 'true')
+        self.assertTrue(page.eval_on_selector('#qr-image', 'img => img.complete && img.naturalWidth > 0'))
         page.evaluate('''() => {
           window.setHidden = value => {
             Object.defineProperty(document, 'hidden', {configurable: true, value});
@@ -346,13 +430,30 @@ class WebTests(unittest.TestCase):
     def test_stagger_and_track_menu_stability(self):
         page = self.page
         page.emulate_media(reduced_motion="no-preference")
-        delays = page.locator(".site-header, .intro, #extract-form, .output, footer").evaluate_all("""
-            rows => rows.map(row => parseFloat(getComputedStyle(row).animationDelay))
+        page.add_init_script("""
+            window.rigs = [];
+            const animate = Element.prototype.animate;
+            Element.prototype.animate = function(frames, options) {
+              const animation = animate.call(this, frames, options);
+              if (options?.id === 'xg-null-spring') {
+                rigs.push([this.matches('.shell [data-xg-slot] > [data-xg-rig]'),
+                           options.delay, frames[0].translate]);
+              }
+              return animation;
+            };
         """)
-        self.assertEqual(len(delays), 5)
-        self.assertTrue(all(a < b for a, b in zip(delays, delays[1:])))
+        page.goto("about:blank")
+        page.goto(f"http://localhost/#video={BV}")
+        page.wait_for_function("() => Array.isArray(window.rigs) && window.rigs.length === 5")
+        self.assertEqual(page.evaluate("window.rigs"), [[True, i * 45, '0 18.00px'] for i in range(5)])
+        self.assertEqual(page.locator('.intro, .account, #extract-form, .output, footer').evaluate_all(
+            "els => els.map(el => getComputedStyle(el).animationName)"), ['none'] * 5)
+        page.evaluate("""document.querySelector('#video-details').addEventListener('transitionrun', e => {
+            if (e.propertyName === 'grid-template-rows') window.titleRevealed = true;
+        })""")
         page.click("#extract-button")
         page.wait_for_selector('#status[data-kind="success"]')
+        page.wait_for_function("() => Boolean(window.titleRevealed)")
         page.evaluate("""Promise.all(document.getAnimations()
             .filter(animation => animation.effect.getTiming().iterations === 1)
             .map(animation => animation.finished.catch(() => {})))""")
@@ -458,14 +559,14 @@ class WebTests(unittest.TestCase):
     def test_mobile_theme_and_reduced_motion(self):
         page = self.page
         page.set_viewport_size({"width": 320, "height": 600})
-        page.select_option("#theme", "dark")
+        page.select_option("#theme", "dark", force=True)
         page.reload()
         self.assertEqual(page.input_value("#theme"), "dark")
         self.assertEqual(page.evaluate("getComputedStyle(document.documentElement).colorScheme"), "dark")
-        page.select_option("#theme", "system")
+        page.select_option("#theme", "system", force=True)
         page.emulate_media(color_scheme="dark")
         page.wait_for_selector('meta[name="theme-color"][content="#101010"]', state="attached")
-        page.select_option("#theme", "light")
+        page.select_option("#theme", "light", force=True)
         self.assertEqual(page.evaluate("getComputedStyle(document.documentElement).colorScheme"), "light")
         self.reply = {**RESULT, "video": {**VIDEO, "title": "x" * 500, "part": "y" * 300}}
         page.fill("#video-url", BV)
@@ -474,7 +575,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
         self.assertEqual(page.evaluate("document.getAnimations().length"), 0)
         self.assertEqual(page.get_attribute("#video-title", "href"), VIDEO["url"])
-        for target in ("#theme", "#track", "#video-title", "#copy-button", "#extract-button"):
+        for target in (".xg-settings-toggle", "#track", "#video-title", "#copy-button", "#extract-button"):
             box = page.locator(target).bounding_box()
             self.assertGreaterEqual(min(box["width"], box["height"]), 44, target)
 

@@ -26,10 +26,50 @@ const status = byId("status");
 const loginButton = byId("login-button");
 const logoutButton = byId("logout-button");
 const loginDialog = byId("login-dialog");
+const qrReveal = byId("qr-reveal");
 const qrImage = byId("qr-image");
 const qrActions = byId("qr-actions");
 const qrRefresh = byId("qr-refresh");
 const loginStatus = byId("login-status");
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+if (!reducedMotion.matches) {
+  import('./xigua-art/motion.js').then(({mountNullWave}) => {
+    if (reducedMotion.matches) return;
+    const wave = mountNullWave(document.querySelector('.shell'), { axis: 'y', distance: 18 });
+    reducedMotion.addEventListener("change", () => wave.cancel(), {once: true});
+  }).catch(() => { /* The form remains usable without entrance effects. */ });
+}
+
+function reveal(mask, open) {
+  mask.inert = !open;
+  mask.dataset.open = String(open);
+}
+
+// shell.js assigns "auto" to a legacy select whose system option is "system".
+// Normalize before theme.js reads selectedOptions in its change handler.
+const theme = byId("theme");
+theme.addEventListener("change", () => {
+  if (!theme.value) theme.value = "system";
+  const mode = theme.value === "system" ? "auto" : theme.value;
+  try { localStorage.setItem("xigua-theme", mode); } catch { /* Session only. */ }
+}, true);
+document.addEventListener("DOMContentLoaded", () => {
+  const mode = window.xiguaShell?.getTheme();
+  if (theme.value === "system" && (mode === "light" || mode === "dark")) {
+    theme.value = mode;
+    theme.dispatchEvent(new Event("change", {bubbles: true}));
+  }
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key !== "/" || event.defaultPrevented || event.isComposing ||
+      event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+      document.querySelector("dialog[open]") ||
+      event.target.closest("input, textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  urlInput.focus();
+});
 
 let busy = false;
 let accountKnown = false;
@@ -123,7 +163,7 @@ function clearResult(keepSource = false) {
   if (busy) setBusy(false);
   result = null;
   if (!keepSource) {
-    details.hidden = true;
+    reveal(details, false);
     title.removeAttribute("href");
     title.removeAttribute("title");
     videoName.textContent = part.textContent = trackLabel.textContent = "";
@@ -152,12 +192,12 @@ function showVideo(data, requestedTrack) {
   if (!data.video) return;
   const {title: name, bvid, page, part: partName, url} = data.video;
   const description = [bvid, `P${page}`, partName].filter(Boolean).join(" · ");
-  if (details.hidden || videoName.textContent !== name || part.textContent !== description || title.href !== url) {
+  if (details.inert || videoName.textContent !== name || part.textContent !== description || title.href !== url) {
     videoName.textContent = name;
     title.href = url;
     part.textContent = description;
     title.title = `在 B 站打开：${name} · ${description}`;
-    details.hidden = false;
+    reveal(details, true);
   }
 
   // Preserve the same option nodes (and the native menu) when only the selection changed.
@@ -391,6 +431,7 @@ function stopPolling() {
   clearTimeout(pollTimer);
   qrRequest?.abort();
   qrRequest = null;
+  reveal(qrReveal, false);
   qrImage.hidden = true;
   qrActions.hidden = true;
   qrImage.removeAttribute("src");
@@ -420,13 +461,20 @@ async function startLogin() {
     const challenge = await api("/api/login/start", {method: "POST", signal});
     if (!current()) return;
     if (!challenge.image || !challenge.url || !(challenge.expires_in > 0)) throw new Error("二维码获取失败，请刷新。");
+    const deadline = Date.now() + challenge.expires_in * 1000;
     qrImage.src = challenge.image;
+    try {
+      await qrImage.decode();
+    } catch {
+      throw new Error("二维码加载失败，请刷新。");
+    }
+    if (!current()) return;
     byId("qr-open").href = challenge.url;
     byId("qr-save").href = challenge.image;
     qrImage.hidden = false;
     qrActions.hidden = false;
+    reveal(qrReveal, true);
     loginStatus.textContent = "等待扫描二维码。";
-    const deadline = Date.now() + challenge.expires_in * 1000;
     let nextPoll = Date.now() + 2400;
 
     // Pause while the user is in Bilibili or another tab. Resume once, respecting backoff.
