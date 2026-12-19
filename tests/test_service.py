@@ -9,12 +9,26 @@ from unittest.mock import patch
 import httpx
 
 from bili_cc.app import EXTENSION_ORIGIN, create_app
+from bili_cc.bili import render_subtitles
 
 
 BV = "BV1BbKw6XEWq"
 HEADERS = {"X-Bili-Client": "web", "Origin": "https://localhost"}
 PRIVATE_COOKIE = "test-session-not-a-real-credential"
 TRACK = "9812345678912345678"
+
+
+class SubtitleTests(unittest.TestCase):
+    def test_multiline_caption_keeps_all_text_in_one_srt_cue(self):
+        text, srt = render_subtitles({"body": [
+            {"from": 0.125, "to": 1.8, "content": "第一行\r\n \r\n第二行\n\n第三行"},
+            {"from": 1.9, "to": 2.5, "content": "下一段"},
+        ]}, duration=10)
+        self.assertEqual(text, "第一行\n第二行\n第三行\n下一段")
+        self.assertEqual(srt, (
+            "1\n00:00:00,125 --> 00:00:01,800\n第一行\n第二行\n第三行\n\n"
+            "2\n00:00:01,900 --> 00:00:02,500\n下一段\n"
+        ))
 
 
 class ServiceTests(unittest.IsolatedAsyncioTestCase):

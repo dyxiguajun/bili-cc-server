@@ -185,6 +185,8 @@ def render_subtitles(data, duration, *, ai=False):
             text = (item.get("content") or "").strip()
             if not text:
                 continue
+            # Blank lines terminate an SRT cue. Keep the plain text and cue body identical.
+            text = "\n".join(line for line in text.splitlines() if line.strip())
             start, end = float(item["from"]), float(item["to"])
             if not (math.isfinite(start) and math.isfinite(end) and 0 <= start <= end <= last_allowed):
                 raise ValueError
