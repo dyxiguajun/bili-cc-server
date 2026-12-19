@@ -3,6 +3,7 @@ const form = byId("extract-form");
 const urlInput = byId("video-url");
 const extractButton = byId("extract-button");
 const extractLabel = byId("extract-label");
+const pasteButton = byId("paste-button");
 const clearButton = byId("clear-button");
 const trackSelect = byId("track");
 const trackLabel = byId("track-label");
@@ -14,6 +15,7 @@ const subtitle = byId("subtitle");
 const lineCount = byId("line-count");
 const placeholder = byId("reader-placeholder");
 const readerMessage = byId("reader-message");
+const emptyMessage = readerMessage.textContent;
 const readerLogin = byId("reader-login");
 const reader = subtitle.closest("section");
 const copyButton = byId("copy-button");
@@ -33,12 +35,16 @@ let busy = false;
 let accountKnown = false;
 let result = null;
 let requestNumber = 0;
+let extraction;
+let hasSubmission = false;
+let inputRevision = 0;
 let copyTimer;
-let qrAttempt = 0;
+let qrRequest;
 let pollTimer;
 
 async function api(path, options = {}) {
-  const {method = "GET", body} = options;
+  const {method = "GET", body, signal} = options;
+  const timeout = AbortSignal.timeout(27000);
   let response;
   try {
     response = await fetch(path, {
@@ -48,7 +54,7 @@ async function api(path, options = {}) {
       credentials: "same-origin",
       headers: {"X-Bili-Client": "web", ...(body && {"Content-Type": "application/json"})},
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(27000),
+      signal: signal && AbortSignal.any ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch {
     throw new Error("无法连接字幕服务，请检查网络连接后重试。");
@@ -83,7 +89,8 @@ function setAccount(signedIn) {
 function setBusy(value) {
   busy = value;
   urlInput.readOnly = value;
-  clearButton.disabled = value;
+  clearButton.title = value ? "取消提取并清空输入" : "清空输入";
+  clearButton.setAttribute("aria-label", clearButton.title);
   extractButton.disabled = value;
   trackSelect.disabled = value;
   loginButton.disabled = value;
@@ -110,6 +117,9 @@ function showPlaceholder(message, state = "empty") {
 
 function clearResult(keepSource = false) {
   requestNumber++;
+  hasSubmission = false;
+  extraction?.abort();
+  extraction = null;
   if (busy) setBusy(false);
   result = null;
   if (!keepSource) {
@@ -121,12 +131,13 @@ function clearResult(keepSource = false) {
     trackSelect.replaceChildren();
   }
   subtitle.value = "";
+  subtitle.classList.remove("long-text");
   subtitle.hidden = true;
   lineCount.textContent = "";
   setActionFeedback("");
   copyButton.disabled = srtButton.disabled = true;
   setCopyState("idle");
-  showPlaceholder("提取后的字幕会显示在这里。");
+  showPlaceholder(emptyMessage);
 }
 
 function promptForTrack() {
@@ -140,17 +151,24 @@ function promptForTrack() {
 function showVideo(data, requestedTrack) {
   if (!data.video) return;
   const {title: name, bvid, page, part: partName, url} = data.video;
-  videoName.textContent = name;
-  title.href = url;
-  part.textContent = [bvid, `P${page}`, partName].filter(Boolean).join(" · ");
-  title.title = `在 B 站打开：${name} · ${part.textContent}`;
-  details.hidden = false;
+  const description = [bvid, `P${page}`, partName].filter(Boolean).join(" · ");
+  if (details.hidden || videoName.textContent !== name || part.textContent !== description || title.href !== url) {
+    videoName.textContent = name;
+    title.href = url;
+    part.textContent = description;
+    title.title = `在 B 站打开：${name} · ${description}`;
+    details.hidden = false;
+  }
 
-  const options = data.tracks.map(({label, id, language}) => {
+  // Preserve the same option nodes (and the native menu) when only the selection changed.
+  const labels = data.tracks.map(({label, language}) => {
     const ai = language?.startsWith("ai-") && !/AI|自动生成/i.test(label);
-    return new Option(ai ? `${label} · AI` : label, id);
+    return ai ? `${label} · AI` : label;
   });
-  trackSelect.replaceChildren(...options);
+  if (trackSelect.length !== labels.length || data.tracks.some(({id}, i) =>
+    trackSelect.options[i].value !== id || trackSelect.options[i].text !== labels[i])) {
+    trackSelect.replaceChildren(...data.tracks.map(({id}, i) => new Option(labels[i], id)));
+  }
   if (data.status === "track_unavailable") {
     promptForTrack();
   } else if (data.selected || requestedTrack) {
@@ -159,7 +177,7 @@ function showVideo(data, requestedTrack) {
   }
   trackSelect.hidden = trackSelect.length < 2;
   trackLabel.hidden = trackSelect.length !== 1;
-  trackLabel.textContent = options[0]?.text || "";
+  if (!trackLabel.hidden) trackLabel.textContent = labels[0];
 }
 
 function copyWithGesture(response, number) {
@@ -194,7 +212,7 @@ async function finishCopy(pending, number, automatic) {
   if (copied) {
     setStatus("字幕已复制到剪贴板。", "success");
   } else if (automatic) {
-    setStatus("已提取，自动复制未成功。请点「复制字幕」。");
+    setStatus("自动复制未成功，请点「复制字幕」。");
   } else {
     subtitle.focus();
     subtitle.select();
@@ -203,11 +221,24 @@ async function finishCopy(pending, number, automatic) {
   }
 }
 
+function showSubtitle(text) {
+  // Count lines without allocating a second array of every line in long transcripts.
+  let count = 1;
+  for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) count++;
+  subtitle.classList.toggle("long-text", text.length > 4096);
+  subtitle.rows = Math.min(count, 16);
+  subtitle.value = text;
+  placeholder.hidden = true;
+  subtitle.hidden = false;
+  lineCount.textContent = `${count} 行`;
+  subtitle.scrollTop = 0;
+}
+
 async function extract(track) {
   if (busy) return;
   const query = urlInput.value.trim();
-  if (!query) {
-    urlInput.setCustomValidity("请输入视频链接或 BV 号。");
+  if (!/^BV[A-Za-z0-9]{10}$/.test(query) && !/https?:\/\//.test(query)) {
+    urlInput.setCustomValidity(query ? "请检查视频链接或 12 位 BV 号。" : "请输入视频链接或 BV 号。");
     urlInput.reportValidity();
     return;
   }
@@ -216,12 +247,13 @@ async function extract(track) {
   if (trigger === urlInput && matchMedia("(pointer: coarse)").matches) urlInput.blur();
   clearResult(Boolean(track));
   const number = requestNumber;
+  hasSubmission = true;
+  extraction = new AbortController();
   setBusy(true);
-  showPlaceholder("提取完成后会自动复制字幕。");
-  // Keep the feedback row occupied so the language menu stays under the pointer.
-  setStatus(track ? "正在切换字幕语言…" : "");
+  showPlaceholder("提取完成后会自动复制字幕。", "loading");
+  setStatus(track ? "正在切换字幕语言…" : "正在提取，点清空可取消。");
 
-  const response = api("/api/extract", {method: "POST", body: {url: query, track}});
+  const response = api("/api/extract", {method: "POST", body: {url: query, track}, signal: extraction.signal});
   // Reserve the user gesture immediately, but never block a new track on clipboard permission.
   const clipboard = copyWithGesture(response, number);
   try {
@@ -230,18 +262,15 @@ async function extract(track) {
     showVideo(data, track);
     if (data.status === "ok" && data.text) {
       result = data;
-      subtitle.value = data.text;
-      placeholder.hidden = true;
-      subtitle.hidden = false;
-      subtitle.scrollTop = 0;
-      lineCount.textContent = `${data.text.split("\n").length} 行`;
-      copyButton.disabled = srtButton.disabled = false;
+      showSubtitle(data.text);
+      copyButton.disabled = false;
+      srtButton.disabled = !data.srt;
       setStatus("字幕已提取，正在复制…");
       finishCopy(clipboard || copyText(data.text), number, true);
     } else if (data.status === "login_required") {
       setAccount(false);
       showPlaceholder("登录 B 站后可查看这条视频的字幕。", "login");
-      setStatus("请先登录 B 站，再点「提取并复制」。");
+      setStatus("登录后请再点「提取并复制」。");
     } else if (data.status === "track_unavailable") {
       showPlaceholder("请重新选择字幕语言。");
       setStatus("所选字幕轨已不可用。");
@@ -265,10 +294,17 @@ async function extract(track) {
     setStatus(error.message, "error");
   } finally {
     if (number === requestNumber) {
+      extraction = null;
       setBusy(false);
       if (document.activeElement === document.body && !loginDialog.open) {
         if (trigger === trackSelect && !trackSelect.hidden) trackSelect.focus({preventScroll: true});
         else if (trigger === trackSelect || trigger === extractButton || trigger === urlInput) extractButton.focus();
+      }
+      // On short touch screens, reveal the first lines without moving the language menu on a switch.
+      const preview = result ? subtitle : readerLogin;
+      if (!track && !preview.hidden && document.activeElement === extractButton && matchMedia("(pointer: coarse)").matches &&
+          preview.getBoundingClientRect().top > innerHeight - 120) {
+        status.scrollIntoView({block: "start"});
       }
     }
   }
@@ -288,17 +324,45 @@ urlInput.addEventListener("keydown", event => {
 urlInput.addEventListener("invalid", event => {
   event.preventDefault();
   urlInput.setAttribute("aria-invalid", "true");
-  setStatus("请输入视频链接或 BV 号。", "error");
+  setStatus(urlInput.validity.customError ? urlInput.validationMessage : "请输入视频链接或 BV 号。", "error");
   urlInput.focus();
 });
-function inputChanged() {
-  urlInput.setCustomValidity("");
-  urlInput.removeAttribute("aria-invalid");
+
+function syncInputActions() {
   clearButton.hidden = !urlInput.value;
-  clearResult();
-  setStatus("");
+  pasteButton.hidden = !!urlInput.value || !navigator.clipboard?.readText;
+}
+
+function inputChanged() {
+  inputRevision++;
+  if (urlInput.hasAttribute("aria-invalid")) {
+    urlInput.setCustomValidity("");
+    urlInput.removeAttribute("aria-invalid");
+  }
+  if (clearButton.hidden !== !urlInput.value) syncInputActions();
+  // Invalidate the previous result on the first edit, not on every keystroke or IME update.
+  if (hasSubmission) clearResult();
+  if (status.textContent) setStatus("");
 }
 urlInput.addEventListener("input", inputChanged);
+pasteButton.addEventListener("click", async () => {
+  const revision = inputRevision;
+  pasteButton.disabled = true;
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch { /* Keep native paste available when browser permissions are restricted. */ }
+  finally { pasteButton.disabled = false; }
+  if (revision !== inputRevision || loginDialog.open) return;
+  if (!text?.trim() || text.length > urlInput.maxLength) {
+    setStatus(text?.length > urlInput.maxLength ? "内容过长，请只粘贴视频链接。" : "未读到文字，请在输入框内手动粘贴。");
+    urlInput.focus();
+    return;
+  }
+  urlInput.value = text.trim();
+  inputChanged();
+  extractButton.focus();
+});
 clearButton.addEventListener("click", () => {
   urlInput.value = "";
   inputChanged();
@@ -325,32 +389,37 @@ srtButton.addEventListener("click", () => {
 
 function stopPolling() {
   clearTimeout(pollTimer);
-  qrAttempt++;
+  qrRequest?.abort();
+  qrRequest = null;
+  qrImage.hidden = true;
+  qrActions.hidden = true;
+  qrImage.removeAttribute("src");
+  byId("qr-open").removeAttribute("href");
+  byId("qr-save").removeAttribute("href");
 }
 
 function showExpired(message) {
   const wasInActions = qrActions.contains(document.activeElement);
+  stopPolling();
   loginStatus.dataset.kind = "error";
   loginStatus.textContent = message;
-  qrImage.hidden = true;
-  qrActions.hidden = true;
   qrRefresh.hidden = false;
   if (wasInActions) qrRefresh.focus();
 }
 
 async function startLogin() {
   stopPolling();
-  const attempt = qrAttempt;
-  const current = () => loginDialog.open && qrAttempt === attempt;
+  qrRequest = new AbortController();
+  const {signal} = qrRequest;
+  const current = () => loginDialog.open && !signal.aborted;
   if (document.activeElement === qrRefresh) byId("close-login").focus();
-  qrImage.hidden = true;
-  qrActions.hidden = true;
   qrRefresh.hidden = true;
   loginStatus.dataset.kind = "normal";
   loginStatus.textContent = "正在请求登录二维码…";
   try {
-    const challenge = await api("/api/login/start", {method: "POST"});
+    const challenge = await api("/api/login/start", {method: "POST", signal});
     if (!current()) return;
+    if (!challenge.image || !challenge.url || !(challenge.expires_in > 0)) throw new Error("二维码获取失败，请刷新。");
     qrImage.src = challenge.image;
     byId("qr-open").href = challenge.url;
     byId("qr-save").href = challenge.image;
@@ -358,22 +427,32 @@ async function startLogin() {
     qrActions.hidden = false;
     loginStatus.textContent = "等待扫描二维码。";
     const deadline = Date.now() + challenge.expires_in * 1000;
+    let nextPoll = Date.now() + 2400;
+
+    // Pause while the user is in Bilibili or another tab. Resume once, respecting backoff.
+    function schedule() {
+      clearTimeout(pollTimer);
+      if (current() && !document.hidden && nextPoll !== null) {
+        pollTimer = setTimeout(poll, Math.max(0, Math.min(nextPoll, deadline) - Date.now()));
+      }
+    }
 
     async function poll() {
-      if (!current()) return;
+      if (!current() || document.hidden) return;
       if (Date.now() >= deadline) {
         showExpired("二维码已过期，请刷新。");
         return;
       }
+      nextPoll = null;
       let delay = 2400;
       try {
-        const data = await api("/api/login/poll", {method: "POST"});
+        const data = await api("/api/login/poll", {method: "POST", signal});
         if (!current()) return;
         if (data.status === "signed_in") {
           setAccount(true);
           if (!readerLogin.hidden) showPlaceholder("请重新提取字幕。");
           loginDialog.close();
-          setStatus("B 站已登录。可以提取字幕了。", "success");
+          setStatus(urlInput.value.trim() ? "已登录，请点「提取并复制」。" : "B 站已登录，可以提取字幕了。", "success");
           (urlInput.value.trim() ? extractButton : urlInput).focus();
           return;
         }
@@ -381,9 +460,8 @@ async function startLogin() {
           showExpired("二维码已过期，请刷新。");
           return;
         }
-        if (data.status === "waiting_confirm") {
-          loginStatus.textContent = "已扫码，请在哔哩哔哩 App 内确认。";
-        }
+        const message = data.status === "waiting_confirm" ? "已扫码，请在哔哩哔哩 App 内确认。" : "等待扫描二维码。";
+        if (data.status !== "slow_down" && loginStatus.textContent !== message) loginStatus.textContent = message;
       } catch (error) {
         if (!current()) return;
         if (error.status === "login_response") {
@@ -393,10 +471,12 @@ async function startLogin() {
         delay = Math.max(4500, (error.retryAfter || 0) * 1000);
         loginStatus.textContent = "登录状态暂时无法获取，正在重试。";
       }
-      pollTimer = setTimeout(poll, delay);
+      nextPoll = Date.now() + delay;
+      schedule();
     }
 
-    pollTimer = setTimeout(poll, 2400);
+    document.addEventListener("visibilitychange", schedule, {signal});
+    schedule();
   } catch (error) {
     if (current()) showExpired(error.message);
   }
@@ -431,9 +511,9 @@ logoutButton.addEventListener("click", async () => {
 const incoming = new URLSearchParams(location.hash.slice(1)).get("video");
 if (incoming) {
   urlInput.value = incoming.slice(0, 2048);
-  clearButton.hidden = false;
   history.replaceState(null, "", location.pathname + location.search);
 }
+syncInputActions();
 api("/api/session").then(data => {
   if (!accountKnown) setAccount(data.signed_in);
 }).catch(error => {

@@ -118,6 +118,134 @@ class WebTests(unittest.TestCase):
         self.assertTrue(link.evaluate('el => el.matches(":focus-visible")'))
         self.assertEqual(link.get_attribute("href"), "https://home.dyxiguajun.dpdns.org/")
 
+    def test_shared_navigation_and_glass_do_not_move_the_workspace(self):
+        page = self.page
+        self.assertEqual(page.locator('#xg-nav a').count(), 6)
+        self.assertEqual(page.locator('#xg-nav a[aria-current="page"]').get_attribute("data-xg-link"), "bili")
+        self.assertIsNone(page.get_attribute('html', 'data-liquid-glass'))
+        self.assertFalse(page.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('/lens.js'))"))
+        for width in (1350, 390, 320):
+            with self.subTest(width=width):
+                page.set_viewport_size({"width": width, "height": 640})
+                nav = page.locator('#xg-nav').bounding_box()
+                form = page.locator('#extract-form').bounding_box()
+                self.assertGreater(page.locator('h1').bounding_box()['y'], nav['y'] + nav['height'])
+                page.evaluate('''() => {
+                  localStorage.setItem('xigua-liquid-glass', 'true');
+                  window.dispatchEvent(new StorageEvent('storage', {key: 'xigua-liquid-glass'}));
+                }''')
+                for theme in ('dark', 'light'):
+                    page.select_option('#theme', theme)
+                    page.wait_for_selector(f'html[data-liquid-glass="{theme}"]', state='attached')
+                    self.assertEqual(page.locator('#xg-nav').bounding_box(), nav)
+                    self.assertEqual(page.locator('#extract-form').bounding_box(), form)
+                    self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+                    self.assertEqual(page.eval_on_selector('.panel', 'el => getComputedStyle(el).backdropFilter'), 'none')
+                page.evaluate('''() => {
+                  localStorage.removeItem('xigua-liquid-glass');
+                  window.dispatchEvent(new StorageEvent('storage', {key: 'xigua-liquid-glass'}));
+                }''')
+                self.assertIsNone(page.get_attribute('html', 'data-liquid-glass'))
+
+    def test_input_and_paste_are_local_until_explicit_submit(self):
+        page = self.page
+        requests = []
+        page.on('request', lambda req: requests.append(req.url) if '/api/' in req.url else None)
+        page.evaluate('''() => {
+          window.reads = 0;
+          navigator.clipboard.readText = async () => { reads++; return '  分享 https://b23.tv/abc  '; };
+          window.outputChanges = 0;
+          new MutationObserver(records => { outputChanges += records.length; })
+            .observe(document.querySelector('.output'), {childList:true, subtree:true, attributes:true});
+        }''')
+        page.click('#clear-button')
+        page.locator('#video-url').press_sequentially('BV123')
+        page.press('#video-url', 'Enter')
+        self.assertEqual(page.get_attribute('#video-url', 'aria-invalid'), 'true')
+        self.assertEqual(page.evaluate('[reads, outputChanges]'), [0, 0])
+        page.click('#clear-button')
+        page.click('#paste-button')
+        self.assertEqual(page.input_value('#video-url'), '分享 https://b23.tv/abc')
+        self.assertEqual(page.evaluate('reads'), 1)
+        self.assertEqual(requests, [])
+        page.keyboard.press('Enter')
+        page.wait_for_selector('#subtitle')
+        self.assertEqual(requests, ['http://localhost/api/extract'])
+        page.click('#clear-button')
+        page.evaluate('() => { navigator.clipboard.readText = async () => { throw Error("denied"); }; }')
+        page.click('#paste-button')
+        self.assertIn('手动粘贴', page.text_content('#status'))
+        self.assertEqual(page.evaluate('document.activeElement.id'), 'video-url')
+
+    def test_clear_cancels_extraction_and_invalidates_copy(self):
+        page = self.page
+        self.reply = None
+        with page.expect_request('**/api/extract'):
+            page.click('#extract-button')
+        page.click('#clear-button')
+        self.pending.fulfill(json=RESULT)
+        page.wait_for_selector('html[data-settled="1"]')
+        self.assertEqual(page.evaluate('writes'), [])
+        self.assertEqual(page.input_value('#subtitle'), '')
+        self.assertEqual(page.get_attribute('.output', 'aria-busy'), 'false')
+        self.assertEqual(page.evaluate('document.activeElement.id'), 'video-url')
+        self.assertTrue(page.is_enabled('#extract-button'))
+
+    def test_long_preview_keeps_full_text_and_resets_on_track_change(self):
+        page = self.page
+        text = '\n'.join(['字幕测试与阅读'] * 1200)
+        self.reply = {**RESULT, 'text': text}
+        page.click('#extract-button')
+        page.wait_for_selector('#copy-button[data-state="done"]')
+        self.assertEqual(page.evaluate('writes'), [text])
+        self.assertEqual(page.input_value('#subtitle'), text)
+        self.assertEqual(page.text_content('#line-count'), '1200 行')
+        font = 'el => getComputedStyle(el).fontFamily'
+        self.assertNotIn('Noto Sans SC', page.eval_on_selector('#subtitle', font))
+        page.evaluate('''() => {
+          window.firstTrack = document.querySelector('#track option');
+          document.querySelector('#subtitle').scrollTop = 400;
+        }''')
+        self.reply = {**RESULT, 'selected': EN['id'], 'text': 'Test\n' * 1000}
+        page.select_option('#track', EN['id'])
+        page.wait_for_selector('#subtitle')
+        self.assertEqual(page.input_value('#subtitle'), self.reply['text'])
+        self.assertEqual(page.eval_on_selector('#subtitle', 'el => el.scrollTop'), 0)
+        self.assertTrue(page.evaluate("firstTrack === document.querySelector('#track option')"))
+        self.reply = RESULT
+        page.select_option('#track', ZH['id'])
+        page.wait_for_selector('#subtitle')
+        self.assertEqual(page.input_value('#subtitle'), RESULT['text'])
+        self.assertIn('Noto Sans SC', page.eval_on_selector('#subtitle', font))
+
+    def test_qr_polling_pauses_resumes_and_stops_on_close(self):
+        page = self.page
+        self.poll = 'waiting_confirm'
+        polls = []
+        page.on('request', lambda req: polls.append(req.url) if req.url.endswith('/login/poll') else None)
+        page.clock.install()
+        page.click('#logout-button')
+        page.click('#login-button')
+        page.wait_for_selector('#qr-save')
+        page.evaluate('''() => {
+          window.setHidden = value => {
+            Object.defineProperty(document, 'hidden', {configurable: true, value});
+            document.dispatchEvent(new Event('visibilitychange'));
+          };
+          setHidden(true);
+        }''')
+        page.clock.fast_forward(15000)
+        self.assertEqual(polls, [])
+        page.evaluate('setHidden(false)')
+        page.clock.fast_forward(10)
+        page.wait_for_selector('#login-status:has-text("已扫码")')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('#login-dialog', state='hidden')
+        page.clock.fast_forward(15000)
+        self.assertEqual(len(polls), 1)
+        self.assertIsNone(page.get_attribute('#qr-save', 'href'))
+        self.assertIsNone(page.get_attribute('#qr-image', 'src'))
+
     def test_shared_art_fonts_rotation_and_fallback(self):
         page = self.page
         self.assertEqual(page.locator('link[href="/static/xigua-art/theme.css"]').count(), 1)
