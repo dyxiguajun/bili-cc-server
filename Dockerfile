@@ -6,6 +6,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt \
     && install -d -o 10001 -g 10001 -m 0700 /var/lib/bili-cc
+COPY LICENSE ./
 COPY --chown=10001:10001 bili_cc/ bili_cc/
 COPY --chown=10001:10001 web/ web/
 

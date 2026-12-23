@@ -103,7 +103,7 @@ BILI_CC_TEST_CHANNEL=chrome .venv/bin/python tests/test_web.py -v
 
 ## 许可与致谢
 
-本仓库代码使用 [MIT 许可](LICENSE)。随网页分发的插画和字体保留各自的许可：
+项目自有代码采用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)。随网页分发的插画和字体保留各自的许可：
 
 - David Revoy 的插画采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，Tyson Tan 的 [Krita 吉祥物 Kiki 插画](https://krita.org/en/about/mascot/)采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。详见[逐幅作品、作者、原图和许可清单](web/xigua-art/catalogue.json)。图片经缩放、转换为 WebP，显示时按屏幕比例裁切并调整明暗；BY-SA 作品的处理版本沿用相同许可。
 - [Inter](web/xigua-art/Inter-OFL.txt) 和 [Noto Sans SC](web/xigua-art/noto/OFL.txt) 均采用 SIL Open Font License 1.1。字体随服务提供，中文按需加载字形子集。

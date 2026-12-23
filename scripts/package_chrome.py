@@ -27,6 +27,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     target = output.with_suffix(".zip")
     files = sorted(path for path in source.iterdir() if path.is_file() and not path.name.startswith("."))
+    files.append(project / "LICENSE")
     for name in ("options.html", "options.js", "options.css"):
         (output / name).unlink(missing_ok=True)
     with ZipFile(target, "w", ZIP_DEFLATED) as archive:
