@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/icon-192.png" alt="Bili CC 图标" width="120">
+  <img src="web/icon-192.png" alt="Bili CC 图标" width="76">
 </p>
 
 <h1 align="center">Bili CC Server</h1>
@@ -12,30 +12,30 @@
   <a href="extension/README.md">Chrome</a> ·
   <a href="android/README.md">Android</a> ·
   <a href="#开发与测试">开发与测试</a> ·
-  <a href="https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行">在一台电脑上运行</a>
+  <a href="https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行">本机版</a>
 </p>
 
-把 **Bili CC Server** 部署在自己的 NAS 或 Linux 主机上，多个客户端就能共用同一个服务地址。它读取 B 站视频已有的字幕轨，不会把音频转写成字幕。
+<p align="center">
+  <img src="docs/images/web.webp" alt="网页版提取第 2 分 P 的中文字幕，显示 6 行预览、语言菜单、复制状态和下载 SRT 按钮" width="720">
+  <br><sub>网页提取结果 · BV 号和字幕来自本地示例，复制操作使用测试剪贴板。</sub>
+  <br><sub>壁纸：David Revoy 的 <a href="https://commons.wikimedia.org/wiki/File:2018-07-01_Adventure_by-David-Revoy.jpg">Adventure</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>，经裁切和调色）。</sub>
+</p>
 
-平时只在一台电脑上粘贴链接、复制字幕或下载 SRT，可以直接用另一个仓库的 [Bili CC Extractor 本机版](https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行)，无需部署本服务。
+服务端读取 B 站视频**已有的字幕轨**，不做语音转写。多台设备可以共用一台 NAS 或 Linux 主机。只在一台电脑上用，选 [Bili CC Extractor 本机版](https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行)即可。
 
 ## 选一个入口
 
 | 入口 | 怎么提取 |
 | --- | --- |
-| **Chrome** | 打开 B 站视频，点工具栏里的 Bili CC 图标。提取成功后默认复制到剪贴板，可在浮窗里预览和换字幕轨。 |
+| **Chrome** | 打开 B 站视频，点工具栏里的 Bili CC 图标。默认自动复制，也可在[浮窗](extension/README.md)中预览时间戳和切换字幕轨。 |
 | **Android** | 在 B 站点「分享 → 更多 → Bili CC 字幕」，直接复制中文字幕。也可以在 App 里手动提取并下载 SRT。[实机演示](#android-实机演示) |
-| **网页** | 打开服务地址，粘贴视频链接或 BV 号。适合临时提取或下载 SRT。[查看界面](#网页提取) |
+| **网页** | 打开服务地址，粘贴视频链接或 BV 号。[提取字幕或下载 SRT](#网页提取) |
 
 **安装与版本**：[Chrome 扩展 2.4.0](https://github.com/dyxiguajun/bili-cc-server/releases/tag/chrome-v2.4.0) 适用于 Chrome 116 及以上，发布附件只包含扩展。要[部署服务端 2.0.6](#部署到-nas) 或[构建 Android 客户端 1.1.1](android/README.md#构建)，请使用 `main` 分支源码。
 
 部分字幕需要登录后才能看到。网页和 Chrome 浮窗可用哔哩哔哩 App 扫码，登录后再选择要提取的字幕轨。
 
 ## 网页提取
-
-![Bili CC 网页的未登录界面：上方输入视频链接或 BV 号，下方预览字幕、下载 SRT 或复制文本](docs/images/web.webp)
-
-*浅色模式，背景为 David Revoy 的 [Adventure](https://commons.wikimedia.org/wiki/File:2018-07-01_Adventure_by-David-Revoy.jpg)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。*
 
 1. 打开[部署好的服务](#部署到-nas)，粘贴视频链接、BV 号或含短链接的分享文本。多分 P 视频请复制对应分 P 的链接，保留 `?p=2` 这样的参数。
 2. 点「提取并复制」或按 `Enter`。若提示登录，点「登录 B 站」，用哔哩哔哩 App 扫码确认后，再点一次「提取并复制」。
@@ -47,15 +47,16 @@
 
 ## Android 实机演示
 
-以下是 OPPO（ColorOS）手机上的实际界面。截图已隐藏服务地址、内网 IP 和附近设备信息。
+在 B 站点「分享 → 更多 → Bili CC 字幕」，或打开 App 手动粘贴链接。以下是 OPPO（ColorOS）实机截图，收录于 2026 年 11 月，已隐藏设备和连接信息。
 
-| 从 B 站分享 | 在 App 手动提取 | 设置主用和备用连接 |
-| :---: | :---: | :---: |
-| <a href="docs/images/android-share.jpg"><img src="docs/images/android-share.jpg" width="220" alt="ColorOS 分享文本面板中的 Bili CC 字幕入口"></a> | <a href="docs/images/android-extract.jpg"><img src="docs/images/android-extract.jpg" width="220" alt="Bili CC 首页的提取并复制按钮和字幕预览区"></a> | <a href="docs/images/android-connections.jpg"><img src="docs/images/android-connections.jpg" width="220" alt="连接设置中的局域网主用连接和 Tailscale 备用连接，地址已隐藏"></a> |
+<p align="center">
+  <a href="docs/images/android-share.jpg"><img src="docs/images/android-share.jpg" alt="从 ColorOS 分享面板选择 Bili CC 字幕" height="310"></a>
+  <a href="docs/images/android-extract.jpg"><img src="docs/images/android-extract.jpg" alt="App 首页的视频链接输入框、提取并复制按钮和字幕预览区" height="310"></a>
+</p>
 
-- **从 B 站分享**。在视频页点「分享 → 更多」，再选系统分享面板里的「Bili CC 字幕」。有可提取的中文字幕时，App 会复制到剪贴板，并用系统提示显示「中文字幕已复制」。
-- **手动提取**。在首页粘贴 B 站视频链接、短链接或 BV 号，点「提取并复制」。提取后可以在下方预览、再次复制或下载 SRT。遇到需要登录的视频，先点右上角「B 站登录」。
-- **连接设置**。在首页点「设置」。图中把「局域网」放在第一条，把「Tailscale」作为备用。逐条点「测试连接」，确认可达后点「保存」。主用不可达时，App 会依序尝试备用连接。
+- **从 B 站分享**：有可提取的中文字幕时，App 会自动复制并提示「中文字幕已复制」。
+- **手动提取**：输入链接、短链接或 BV 号，点「提取并复制」，再预览、复制或下载 SRT。需要登录时点右上角「B 站登录」。
+- **[连接设置](android/README.md#连接设置)**：在首页点「设置」，逐条测试并保存。服务端 2.0.6 起可只填域名，App 会尝试 HTTPS 端口 443 和 8443。首选连接不可达时，按列表顺序尝试备用连接。
 
 [Android 安装与配置说明](android/README.md)
 

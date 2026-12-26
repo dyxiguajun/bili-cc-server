@@ -2,6 +2,11 @@
 
 打开桌面 Chrome 里的 B 站视频，点工具栏上的 Bili CC 图标。扩展会检查当前页，提取到字幕后会显示可滚动的预览。自动复制默认开启，成功时显示「字幕已复制」。
 
+<p align="center">
+  <img src="../docs/images/chrome-popup.png" alt="Chrome 扩展浮窗显示中文字幕及每段的起始时间，下方可手动复制" width="332">
+  <br><sub>浮窗预览：打开「包含时间戳」，关闭自动复制。使用本地示例字幕，未连接 NAS。</sub>
+</p>
+
 ## 安装与首次配置
 
 1. 下载并解压 [Chrome 通用版](https://github.com/dyxiguajun/bili-cc-server/releases/tag/chrome-v2.4.0) 的 `bili-cc-chrome-v2.4.0.zip`，在 Chrome 116 或更新版本中打开 `chrome://extensions`。
