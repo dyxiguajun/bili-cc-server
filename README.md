@@ -27,6 +27,8 @@
 | **Android** | 在 B 站点「分享 → 更多 → Bili CC 字幕」，直接复制中文字幕。也可以在 App 里手动提取并下载 SRT。[实机演示](#android-实机演示) |
 | **网页** | 打开服务地址，粘贴视频链接或 BV 号。适合临时提取或下载 SRT。[查看界面](#网页提取) |
 
+**安装与版本**：[Chrome 扩展 2.4.0](https://github.com/dyxiguajun/bili-cc-server/releases/tag/chrome-v2.4.0) 适用于 Chrome 116 及以上，发布附件只包含扩展。要[部署服务端 2.0.6](#部署到-nas) 或[构建 Android 客户端 1.1.1](android/README.md#构建)，请使用 `main` 分支源码。
+
 部分字幕需要登录后才能看到。网页和 Chrome 浮窗可用哔哩哔哩 App 扫码，登录后再选择要提取的字幕轨。
 
 ## 网页提取
@@ -37,7 +39,7 @@
 
 1. 打开[部署好的服务](#部署到-nas)，粘贴视频链接、BV 号或含短链接的分享文本。多分 P 视频请复制对应分 P 的链接，保留 `?p=2` 这样的参数。
 2. 点「提取并复制」或按 `Enter`。若提示登录，点「登录 B 站」，用哔哩哔哩 App 扫码确认后，再点一次「提取并复制」。
-3. 在下方核对视频标题、分 P 和字幕行数。有多条字幕轨时，切换「字幕语言」会重新提取并复制。要保留时间轴，点「下载 SRT」。
+3. 在下方核对视频标题、分 P 和字幕行数。有多条字幕轨时，切换「字幕语言」会重新提取并复制。要保留时间轴，点「下载 SRT」。同一时间段的多行字幕会保留在一起，段内的空白行会被移除。
 
 如果浏览器拦截了自动复制，点「复制字幕」。仍未获授权时，网页会选中全文，用系统的复制命令即可。
 
@@ -66,14 +68,16 @@ git clone https://github.com/dyxiguajun/bili-cc-server.git
 cd bili-cc-server
 ```
 
-按[部署说明](docs/server.md)在仓库目录创建 `.env`，将 `BILI_PUBLIC_HOST` 设为访问服务的域名。以下命令使用默认端口：
+按[部署说明](docs/server.md)在仓库目录创建 `.env`，将 `BILI_PUBLIC_HOST` 设为访问服务的域名，不带协议和端口。如有其他入口，将域名用逗号分隔填入 `BILI_ADDITIONAL_HOSTS`。以下命令使用默认端口：
 
 ```sh
 docker compose up --build -d --wait
 curl --fail http://127.0.0.1:18743/healthz
 ```
 
-返回 `"status":"ok"` 表示服务已启动。默认端口只绑定主机回环地址。按[部署说明](docs/server.md)配置 HTTPS 入口并限制访问范围，用浏览器打开服务地址，确认网页能提取字幕，再把同一个 HTTPS 根地址填到 Chrome 或 Android。局域网和 Tailscale 可以同时使用，见[局域网配置](ops/lan/README.md)。
+返回 `"status":"ok"` 表示服务已启动。Android 自动探测 HTTPS 端口时，会检查响应中的 `"service":"bili-cc"`。
+
+默认端口只绑定主机回环地址。按[部署说明](docs/server.md)配置 HTTPS 入口并限制访问范围，用浏览器打开服务地址，确认网页能提取字幕，再把同一个 HTTPS 根地址填到 Chrome 或 Android。局域网和 Tailscale 可以同时使用，见[局域网配置](ops/lan/README.md)。
 
 扫码后，服务端会为当前会话保存 B 站登录凭据。只在自己信任的服务上登录；在共享设备上用完后，记得点「退出登录」。
 

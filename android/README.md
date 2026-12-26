@@ -1,10 +1,10 @@
 # Bili CC Android
 
-Android 客户端使用现有 Bili CC Server 的 HTTPS 接口。支持手动提取、字幕轨切换、复制和保存 SRT，也可以接收 B 站分享的文本。
+Android 客户端需要 Android 10（API 29）或更高版本，使用现有 Bili CC Server 的 HTTPS 接口。支持手动提取、字幕轨切换、复制和保存 SRT，也可以接收 B 站分享的文本。
 
 ## 使用
 
-1. 安装签名 APK。在首页点「设置」，添加或检查服务地址。逐条点「测试连接」，再点「保存」。
+1. 安装[构建并签名](#构建)的 APK。未预设服务地址时，首次启动会自动打开「连接设置」；之后可从首页点「设置」进入。添加地址后逐条点「测试连接」，再点「保存」。
 2. 如果目标视频需要登录，在 App 内打开「B 站登录」，用哔哩哔哩 App 扫码并确认。使用一台手机时，可以保存二维码，再从 B 站扫码页的相册选项读取。也可以用另一台设备显示二维码。
 3. 在哔哩哔哩视频页点「分享 → 更多 → Bili CC 字幕」。有可用的中文字幕时，App 会优先选择简体并复制，随后显示「中文字幕已复制」。
 
@@ -22,7 +22,7 @@ Android 客户端使用现有 Bili CC Server 的 HTTPS 接口。支持手动提�
 
 ## 构建
 
-需要 JDK 17 或 21、Android SDK 36 和 SDK Build Tools。用标准 Gradle wrapper 构建和检查。
+需要 JDK 17 或 21、Android SDK 36 和 SDK Build Tools。以下命令在仓库的 `android/` 目录内运行。Windows PowerShell 下将 `./gradlew` 换成 `.\gradlew.bat`。
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
