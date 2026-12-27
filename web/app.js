@@ -32,14 +32,9 @@ const qrActions = byId("qr-actions");
 const qrRefresh = byId("qr-refresh");
 const loginStatus = byId("login-status");
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-if (!reducedMotion.matches) {
-  import('./xigua-art/motion.js').then(({mountNullWave}) => {
-    if (reducedMotion.matches) return;
-    const wave = mountNullWave(document.querySelector('.shell'), { axis: 'y', distance: 18 });
-    reducedMotion.addEventListener("change", () => wave.cancel(), {once: true});
-  }).catch(() => { /* The form remains usable without entrance effects. */ });
-}
+import('./xigua-art/page-motion.js?v=1').then(({ mountPageMotion }) => {
+  mountPageMotion('.workspace > [data-xg-slot]');
+}).catch(() => {});
 
 function reveal(mask, open) {
   mask.inert = !open;
@@ -290,7 +285,7 @@ async function extract(track) {
   hasSubmission = true;
   extraction = new AbortController();
   setBusy(true);
-  showPlaceholder("提取完成后会自动复制字幕。", "loading");
+  showPlaceholder(track ? "正在读取所选字幕…" : "提取后会尝试自动复制。", "loading");
   setStatus(track ? "正在切换字幕语言…" : "正在提取，点清空可取消。");
 
   const response = api("/api/extract", {method: "POST", body: {url: query, track}, signal: extraction.signal});

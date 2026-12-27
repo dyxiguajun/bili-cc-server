@@ -136,10 +136,10 @@ footer a {
   border-radius: 999px;
   background: var(--flat-card);
   border: 1px solid var(--flat-border);
-  text-decoration: underline;
+  text-decoration: none;
   text-underline-offset: .22em;
 }
-footer a:is(:hover, :focus-visible) { text-decoration-thickness: 2px; }
+footer a:is(:hover, :focus-visible) { text-decoration: underline; }
 
 .glass {
   border: 1px solid var(--flat-border);
@@ -311,6 +311,7 @@ kbd { font: inherit; padding: 0 .3rem; border: 1px solid var(--field-border); bo
   #video-url { field-sizing: content; resize: none; }
 }
 .output-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; grid-auto-rows: 1fr; }
+.output:has(#subtitle[hidden]):not(:has(#track:not([hidden]))) .output-actions { display: none; }
 .output-actions button { min-width: 0; width: 100%; }
 #srt-button { border-color: var(--field-border); }
 #line-count { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .8125rem; }
@@ -378,16 +379,17 @@ dialog::backdrop { background: rgb(0 0 0 / 48%); }
     padding-block: .375rem 1rem;
     gap: .375rem;
   }
-  .intro { align-items: flex-start; }
+  .intro { align-items: center; }
   .intro img { width: 2.75rem; flex: none; }
   .intro h1 { line-height: 2.75rem; }
-  .intro p { font-size: .875rem; margin-top: 0; }
+  .intro p { display: none; }
   .account { gap: .375rem; }
   #login-button, #logout-button { padding-inline: .75rem; }
   .account-state { display: none; }
   .toolbar { gap: .5rem; }
   .output-actions button { padding-inline: .65rem; }
-  footer { gap: .75rem; font-size: .75rem; }
+  footer { gap: .5rem; font-size: .75rem; }
+  footer a { padding-inline: .75rem; }
 }
 @media (max-width: 23rem) {
   .intro img { display: none; }
@@ -420,6 +422,17 @@ dialog::backdrop { background: rgb(0 0 0 / 48%); }
 @media (forced-colors: active) {
   button, #qr-actions a, #srt-button { border-color: ButtonText; }
   button:disabled { opacity: 1; color: GrayText; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell [data-xg-slot] > [data-xg-rig] {
+    animation: cc-rise var(--xigua-motion-enter) var(--xigua-ease-out) backwards;
+    animation-delay: var(--cc-delay, 0ms);
+  }
+  .site-header > [data-xg-slot]:nth-child(2) { --cc-delay: 24ms; }
+  .workspace > [data-xg-slot]:first-child { --cc-delay: 48ms; }
+  .workspace > [data-xg-slot]:nth-child(2) { --cc-delay: 72ms; }
+  .shell > [data-xg-slot] { --cc-delay: 96ms; }
+  @keyframes cc-rise { from { translate: 0 10px; opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

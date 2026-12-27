@@ -14,8 +14,9 @@
   <link rel="stylesheet" href="/static/xigua-tokens.css?v=xg-art-1215">
   <link rel="stylesheet" href="/static/xigua-art/theme.css">
   <link rel="stylesheet" href="/static/xigua-art/shell.css?v=1219-2">
-  <link rel="stylesheet" href="/static/style.css?v=1219-2">
-  <script type="module" src="/static/app.js?v=1219-2"></script>
+  <link rel="stylesheet" href="/static/xigua-art/page-motion.css?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=continuity-1">
+  <script type="module" src="/static/app.js?v=continuity-1"></script>
   <script type="module" src="/static/xigua-art/scene.js"></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
             <img src="/static/icon-192.png" alt="Bili CC" width="56" height="56">
             <div>
               <h1>B 站字幕提取</h1>
-              <p>复制纯文本，或下载带时间轴的 SRT 字幕。</p>
+              <p>复制字幕，或下载带时间轴的 SRT 文件。</p>
             </div>
           </div>
         </div>
@@ -129,7 +130,7 @@
                 <svg class="caption" viewBox="0 0 32 26" aria-hidden="true">
                   <rect x="1" y="1" width="30" height="24" rx="6"/><path d="M7 12h3m4 0h11M7 18h12m4 0h2"/>
                 </svg>
-                <p id="reader-message">提取后可预览和切换字幕语言。</p>
+                <p id="reader-message">有多种字幕时，可以在这里切换语言。</p>
                 <button id="reader-login" class="primary" type="button" aria-haspopup="dialog" hidden>登录 B 站</button>
               </div>
               <textarea id="subtitle" aria-labelledby="subtitle-label" readonly hidden></textarea>
@@ -142,7 +143,7 @@
     <div class="xg-null-slot" data-xg-slot>
       <div class="xg-null-rig" data-xg-rig>
         <footer>
-          <span><a href="https://home.dyxiguajun.dpdns.org/" aria-label="XiGua 个人主页">XiGua</a> · Bili CC</span>
+          <a href="https://home.dyxiguajun.dpdns.org/" aria-label="XiGua · Bili CC，返回个人主页">XiGua · Bili CC</a>
           <a data-xigua-credit hidden></a>
         </footer>
       </div>

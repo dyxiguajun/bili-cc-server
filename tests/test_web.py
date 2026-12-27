@@ -114,7 +114,7 @@ class WebTests(unittest.TestCase):
         self.assertIn("检查网络连接后重试", page.text_content("#status"))
         page.focus("#extract-button")
         page.keyboard.press("Tab")
-        link = page.get_by_role("link", name="XiGua 个人主页")
+        link = page.get_by_role("link", name="XiGua · Bili CC，返回个人主页", exact=True)
         self.assertTrue(link.evaluate('el => el.matches(":focus-visible")'))
         self.assertEqual(link.get_attribute("href"), "https://home.dyxiguajun.dpdns.org/")
 
@@ -155,6 +155,8 @@ class WebTests(unittest.TestCase):
 
     def test_capsules_and_visible_targets(self):
         page = self.page
+        self.assertTrue(page.is_hidden('.output-actions'))
+        self.assertEqual(page.locator('footer a').first.inner_text(), 'XiGua · Bili CC')
         page.click('#extract-button')
         page.wait_for_selector('#subtitle')
         self.assertEqual(page.get_attribute('#video-details', 'data-open'), 'true')
@@ -430,22 +432,13 @@ class WebTests(unittest.TestCase):
     def test_stagger_and_track_menu_stability(self):
         page = self.page
         page.emulate_media(reduced_motion="no-preference")
-        page.add_init_script("""
-            window.rigs = [];
-            const animate = Element.prototype.animate;
-            Element.prototype.animate = function(frames, options) {
-              const animation = animate.call(this, frames, options);
-              if (options?.id === 'xg-null-spring') {
-                rigs.push([this.matches('.shell [data-xg-slot] > [data-xg-rig]'),
-                           options.delay, frames[0].translate]);
-              }
-              return animation;
-            };
-        """)
         page.goto("about:blank")
         page.goto(f"http://localhost/#video={BV}")
-        page.wait_for_function("() => Array.isArray(window.rigs) && window.rigs.length === 5")
-        self.assertEqual(page.evaluate("window.rigs"), [[True, i * 45, '0 18.00px'] for i in range(5)])
+        rigs = page.locator('.shell [data-xg-slot] > [data-xg-rig]')
+        self.assertEqual(rigs.evaluate_all('''els => els.map(el => {
+            const style = getComputedStyle(el);
+            return [style.animationName, Math.round(parseFloat(style.animationDelay)*1000), style.animationDuration];
+        })'''), [['cc-rise', i * 24, '0.36s'] for i in range(5)])
         self.assertEqual(page.locator('.intro, .account, #extract-form, .output, footer').evaluate_all(
             "els => els.map(el => getComputedStyle(el).animationName)"), ['none'] * 5)
         page.evaluate("""document.querySelector('#video-details').addEventListener('transitionrun', e => {
