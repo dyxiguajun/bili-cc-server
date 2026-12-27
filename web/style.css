@@ -306,7 +306,7 @@ kbd { font: inherit; padding: 0 .3rem; border: 1px solid var(--field-border); bo
   scroll-padding: 1em;
 }
 /* Avoid loading dozens of font shards for a single long transcript. */
-#subtitle.long-text { font-family: Inter, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+#subtitle.long-text { font-family: Inter, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "DengXian", system-ui, sans-serif; }
 @supports (field-sizing: content) {
   #video-url { field-sizing: content; resize: none; }
 }
