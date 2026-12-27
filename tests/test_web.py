@@ -191,7 +191,7 @@ class WebTests(unittest.TestCase):
 
     def test_shared_navigation_and_glass_do_not_move_the_workspace(self):
         page = self.page
-        self.assertEqual(page.locator('#xg-nav a').count(), 6)
+        self.assertEqual(page.locator('#xg-nav a').count(), 5)
         self.assertEqual(page.locator('#xg-nav a[aria-current="page"]').get_attribute("data-xg-link"), "bili")
         self.assertIsNone(page.get_attribute('html', 'data-liquid-glass'))
         self.assertFalse(page.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('/lens.js'))"))
