@@ -125,7 +125,12 @@ def create_app(data_dir=None, transport=None):
         except Exception as error:
             LOG.error("Request failed (%s)", type(error).__name__)
             response = error_response(ServiceError(500, "service_error", "服务暂时出错，请稍后再试。"))
-        response.headers["Cache-Control"] = "no-store"
+        # Reuse public UI assets in this browser only. Never cache documents,
+        # errors, login responses or any part of the subtitle/session API.
+        asset = (request.method in {"GET", "HEAD"} and response.status_code == 200
+                 and request.url.path.startswith("/static/") and "set-cookie" not in response.headers
+                 and request.url.path.endswith((".js", ".css", ".woff2", ".webp", ".png")))
+        response.headers["Cache-Control"] = "private, max-age=600" if asset else "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"

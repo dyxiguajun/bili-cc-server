@@ -37,6 +37,13 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             base_url="https://localhost", headers=HEADERS, cookies=cookies,
         ))
 
+    async def test_only_static_ui_is_reusable(self):
+        browser = await self.browser()
+        for path in ("/static/xigua-art/shell.css?v=gray-1", "/static/app.js"):
+            self.assertEqual((await browser.get(path)).headers["cache-control"], "private, max-age=600")
+        for path in ("/", "/static/index.html", "/static/missing.js", "/api/session", "/api/session/unknown.css"):
+            self.assertEqual((await browser.get(path)).headers["cache-control"], "no-store")
+
     async def test_health_identifies_service_on_each_configured_host(self):
         with patch.dict(os.environ, {
             "BILI_PUBLIC_HOST": "tail.example.ts.net",
