@@ -343,7 +343,10 @@ class WebTests(unittest.TestCase):
         page.fill("#video-url", BV)
         page.click("#extract-button")
         page.wait_for_selector("#subtitle")
-        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
+        # A classic scrollbar can reserve part of the 320px CSS viewport on Windows.
+        self.assertEqual(page.evaluate("window.innerWidth"), 320)
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),
+                             page.evaluate("document.documentElement.clientWidth"))
         self.assertEqual(page.evaluate("document.getAnimations().length"), 0)
         self.assertEqual(page.get_attribute("#video-title", "href"), VIDEO["url"])
         for target in ("#theme", "#track", "#video-title", "#copy-button", "#extract-button"):
