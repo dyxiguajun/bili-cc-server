@@ -4,7 +4,14 @@
 
 <h1 align="center">Bili CC Server</h1>
 
-<p align="center">在 NAS 上跑一套字幕服务，Chrome、Android 和网页都能用。</p>
+<p align="center">在 NAS 上部署一套 B 站字幕服务，电脑和手机都能提取字幕。</p>
+
+<p align="center">
+  <a href="bili_cc/app.py"><img src="https://img.shields.io/badge/FastAPI-00766C?style=flat&amp;logo=fastapi&amp;logoColor=white" alt="FastAPI"></a>
+  <a href="compose.yaml"><img src="https://img.shields.io/badge/Docker-1168B6?style=flat&amp;logo=docker&amp;logoColor=white" alt="Docker"></a>
+  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Chrome%20MV3-305CA8?style=flat&amp;logo=googlechrome&amp;logoColor=white" alt="Chrome MV3"></a>
+  <a href="android/README.md"><img src="https://img.shields.io/badge/Android-157555?style=flat&amp;logo=android&amp;logoColor=white" alt="Android"></a>
+</p>
 
 <p align="center">
   <a href="#网页提取">网页提取</a> ·
@@ -12,7 +19,8 @@
   <a href="extension/README.md">Chrome</a> ·
   <a href="android/README.md">Android</a> ·
   <a href="#开发与测试">开发与测试</a> ·
-  <a href="https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行">本机版</a>
+  <a href="https://github.com/dyxiguajun/bili-cc-extractor#在电脑上运行">本机版</a> ·
+  <a href="#技术栈与源码">技术栈与源码</a>
 </p>
 
 <p align="center">
@@ -81,6 +89,14 @@ curl --fail http://127.0.0.1:18743/healthz
 默认端口只绑定主机回环地址。按[部署说明](docs/server.md)配置 HTTPS 入口并限制访问范围，用浏览器打开服务地址，确认网页能提取字幕，再把同一个 HTTPS 根地址填到 Chrome 或 Android。局域网和 Tailscale 可以同时使用，见[局域网配置](ops/lan/README.md)。
 
 扫码后，服务端会为当前会话保存 B 站登录凭据。只在自己信任的服务上登录；在共享设备上用完后，记得点「退出登录」。
+
+## 技术栈与源码
+
+| 功能 | 实现 |
+| --- | --- |
+| 服务端 | [FastAPI](bili_cc/app.py) 提供接口，[字幕模块](bili_cc/bili.py) 用同一份响应生成纯文本与 SRT。 |
+| 浏览器 | [网页客户端](web/app.js) 处理预览和下载，[Chrome 扩展](extension/README.md) 从当前标签页发起提取。 |
+| 手机与部署 | [Android 客户端](android/README.md) 接收分享链接。[Docker Compose](compose.yaml) 管理服务容器。 |
 
 ## 开发与测试
 
