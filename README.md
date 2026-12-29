@@ -35,8 +35,8 @@
 
 | 入口 | 怎么提取 |
 | --- | --- |
-| **Chrome** | 打开 B 站视频，点工具栏里的 Bili CC 图标。默认自动复制，也可在[浮窗](extension/README.md)中预览时间戳和切换字幕轨。 |
-| **Android** | 在 B 站点「分享 → 更多 → Bili CC 字幕」，直接复制中文字幕。也可以在 App 里手动提取并下载 SRT。[实机演示](#android-实机演示) |
+| **Chrome** | 首次使用先在[浮窗设置](extension/README.md#安装与首次配置)填写服务的 HTTPS 根地址并授权。之后打开 B 站视频，点工具栏里的 Bili CC 图标。默认自动复制，也可在[浮窗](extension/README.md)中预览时间戳和切换字幕轨。 |
+| **Android** | Android 10 及以上。先在 App 里测试并保存服务连接，再从 B 站分享视频。有可用的中文字幕时，App 会自动复制。也可以在 App 里手动提取并下载 SRT。[实机演示](#android-实机演示) |
 | **网页** | 打开服务地址，粘贴视频链接或 BV 号。[提取字幕或下载 SRT](#网页提取) |
 
 **安装与版本**：[Chrome 扩展 2.4.0](https://github.com/dyxiguajun/bili-cc-server/releases/tag/chrome-v2.4.0) 适用于 Chrome 116 及以上，发布附件只包含扩展。要[部署服务端 2.0.6](#部署到-nas) 或[构建 Android 客户端 1.1.1](android/README.md#构建)，请使用 `main` 分支源码。
@@ -118,7 +118,9 @@ python3.12 -m venv .venv
 BILI_CC_TEST_CHANNEL=chrome .venv/bin/python tests/test_web.py -v
 ```
 
-测试使用模拟的登录、字幕和剪贴板，不需要真实账号。没有 Chrome 时可运行 `.venv/bin/python -m playwright install chromium`，再执行 `.venv/bin/python tests/test_web.py -v`。
+测试使用模拟的登录、字幕和剪贴板，不需要真实账号。
+
+在 Windows 上，`test_mobile_theme_and_reduced_motion` 把内容宽度固定为 320 像素。使用经典滚动条的 Chrome 可能只留下 305 像素。遇到这一断言失败时，请检查页面是否发生横向溢出。[独立的测试修复](https://github.com/dyxiguajun/bili-cc-server/commit/61805bd9b01304b6377706b93dd9e986a5945a60)分别检查视口宽度和内容是否溢出。没有 Chrome 时可运行 `.venv/bin/python -m playwright install chromium`，再执行 `.venv/bin/python tests/test_web.py -v`。
 
 修改界面前可查阅 [Web 与 Android 界面规范](docs/ui.md)。[反馈问题](https://github.com/dyxiguajun/bili-cc-server/issues)时请附上客户端版本和复现步骤，截图中请遮住服务地址、二维码和账号信息。
 
