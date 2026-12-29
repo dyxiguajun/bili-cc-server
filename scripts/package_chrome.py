@@ -26,11 +26,13 @@ def main():
     output = project / "dist" / "bili-cc-chrome"
     output.mkdir(parents=True, exist_ok=True)
     target = output.with_suffix(".zip")
-    files = sorted(path for path in source.iterdir() if path.is_file() and not path.name.startswith("."))
+    files = sorted(path for path in source.iterdir() if path.is_file()
+                   and path.suffix in {".js", ".html", ".css", ".png", ".json"}
+                   and not path.name.startswith("."))
     files.append(project / "LICENSE")
     for name in ("options.html", "options.js", "options.css"):
         (output / name).unlink(missing_ok=True)
-    with ZipFile(target, "w", ZIP_DEFLATED) as archive:
+    with ZipFile(target, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         for path in files:
             content = path.read_bytes()
             if path.name == "default-server.js":

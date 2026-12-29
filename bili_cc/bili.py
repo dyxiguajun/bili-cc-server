@@ -234,6 +234,7 @@ class Bilibili:
                     body = bytearray()
                     state_start = None
                     async for chunk in response.aiter_bytes(chunk_size=65_536):
+                        previous_size = len(body)
                         body.extend(chunk)
                         if video_state:
                             if state_start is None:
@@ -241,7 +242,9 @@ class Bilibili:
                                 if marker:
                                     state_start = marker.end()
                             if state_start is not None:
-                                end = body.find(b"</script>", state_start, limit)
+                                # Include partial closing tags across chunk boundaries.
+                                start = max(state_start, previous_size - len(b"</script>") + 1)
+                                end = body.find(b"</script>", start, limit)
                                 if end != -1:
                                     return response, body[state_start:end]
                         if len(body) > limit:
