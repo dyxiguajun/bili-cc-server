@@ -211,7 +211,14 @@ def render_subtitles(data, duration, *, ai=False):
         raise upstream_format()
     lines, cues = [], []
     last_end = 0.0
-    last_allowed = max(duration * 1.05, duration + 10) if duration > 0 else 604_800
+    try:
+        if not math.isfinite(duration):
+            raise upstream_format()
+        last_allowed = max(duration * 1.05, duration + 10) if duration > 0 else 604_800
+        if not math.isfinite(last_allowed):
+            raise upstream_format()
+    except (TypeError, OverflowError) as exc:
+        raise upstream_format() from exc
     try:
         for item in body:
             text = (item.get("content") or "").strip()
@@ -219,13 +226,16 @@ def render_subtitles(data, duration, *, ai=False):
                 continue
             # Blank lines terminate an SRT cue. Keep the plain text and cue body identical.
             text = "\n".join(line for line in text.splitlines() if line.strip())
+            if isinstance(item["from"], bool) or isinstance(item["to"], bool):
+                raise ValueError
             start, end = float(item["from"]), float(item["to"])
-            if not (math.isfinite(start) and math.isfinite(end) and 0 <= start <= end <= last_allowed):
+            if not (math.isfinite(start) and math.isfinite(end) and 0 <= start <= end <= last_allowed
+                    and math.isfinite(end * 1000)):
                 raise ValueError
             lines.append(text)
             cues.append(f"{len(lines)}\n{srt_time(start)} --> {srt_time(end)}\n{text}\n")
             last_end = max(last_end, end)
-    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
         raise ServiceError(502, "invalid_subtitle", "字幕时间与视频分 P 不一致，或字幕格式异常。") from exc
     if ai and duration >= 120 and lines and last_end < duration * 0.35:
         raise ServiceError(502, "short_subtitle", "B 站目前只返回了一小段 AI 字幕，请稍后重新提取。")
@@ -333,7 +343,7 @@ class Bilibili:
                 "cid": int(part["cid"]),
                 "duration": int(part.get("duration", 0)),
             }
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError, RecursionError) as exc:
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError, OverflowError, RecursionError) as exc:
             raise upstream_format() from exc
 
     async def extract(self, query, selected, sessdata, language=None):
