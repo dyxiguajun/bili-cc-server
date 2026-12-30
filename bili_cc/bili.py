@@ -23,7 +23,9 @@ WEB_HOSTS = {"bilibili.com", "www.bilibili.com", "m.bilibili.com"}
 SHORT_HOSTS = {"b23.tv", "bili2233.cn"}
 REDIRECTS = {301, 302, 303, 307, 308}
 MAX_VIDEO_BYTES = 8 * 1024 * 1024
-VIDEO_STATE = re.compile(rb"window\.__INITIAL_STATE__\s*=\s*")
+VIDEO_STATE = b"window.__INITIAL_STATE__"
+ASSIGNMENT = re.compile(re.escape(VIDEO_STATE) + rb"\s*(=|\Z)\s*")
+SCRIPT_END = b"</script>"
 MAX_SUBTITLE_BYTES = 3 * 1024 * 1024
 MAX_API_BYTES = 1024 * 1024
 COOKIE_VALUE = re.compile(r"[A-Za-z0-9%_=.+/\-]{1,1024}")
@@ -50,6 +52,36 @@ class Video:
     @property
     def url(self):
         return f"{WEB}/video/{self.bvid}/?p={self.page}"
+
+
+class _VideoState:
+    """Keep only an unfinished delimiter or the state, discarding the HTML prefix."""
+
+    def __init__(self):
+        self.body = bytearray()
+        self.found = False
+
+    def feed(self, chunk):
+        body = self.body
+        previous = len(body)
+        body.extend(chunk)
+        if not self.found:
+            marker = ASSIGNMENT.search(body)
+            if not marker:
+                del body[:max(0, len(body) - len(VIDEO_STATE) + 1)]
+                return False
+            if not marker[1]:
+                # The name is complete but whitespace before '=' can span chunks.
+                body[:] = VIDEO_STATE
+                return False
+            del body[:marker.end()]
+            self.found = True
+            previous = 0
+        end = body.find(SCRIPT_END, max(0, previous - len(SCRIPT_END) + 1))
+        if end < 0:
+            return False
+        del body[end:]
+        return True
 
 
 class RejectCookies(DefaultCookiePolicy):
@@ -231,29 +263,21 @@ class Bilibili:
                         continue
                     if status != 200:
                         raise ServiceError(502, "upstream_http", "B 站暂时无法提供该数据，请稍后再试。")
+                    state = _VideoState() if video_state else None
                     body = bytearray()
-                    state_start = None
+                    remaining = limit
                     async for chunk in response.aiter_bytes(chunk_size=65_536):
-                        previous_size = len(body)
-                        body.extend(chunk)
-                        if video_state:
-                            if state_start is None:
-                                marker = VIDEO_STATE.search(body, 0, limit)
-                                if marker:
-                                    state_start = marker.end()
-                            if state_start is not None:
-                                # Include partial closing tags across chunk boundaries.
-                                start = max(state_start, previous_size - len(b"</script>") + 1)
-                                end = body.find(b"</script>", start, limit)
-                                if end != -1:
-                                    return response, body[state_start:end]
-                        if len(body) > limit:
+                        # The cap includes the discarded prefix and the entire closing tag.
+                        if state and state.feed(chunk[:remaining]):
+                            return response, state.body
+                        remaining -= len(chunk)
+                        if remaining < 0:
                             raise ServiceError(502, "upstream_too_large", "B 站返回的数据超过了服务上限。")
-                    if video_state:
-                        if state_start is None:
-                            raise upstream_format()
-                        return response, body[state_start:]
-                    return response, body
+                        if not state:
+                            body.extend(chunk)
+                    if state and not state.found:
+                        raise upstream_format()
+                    return response, state.body if state else body
             except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError):
                 if attempt == 0:
                     await asyncio.sleep(0.25)
