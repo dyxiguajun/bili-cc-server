@@ -118,6 +118,15 @@ class WebTests(unittest.TestCase):
         self.assertTrue(link.evaluate('el => el.matches(":focus-visible")'))
         self.assertEqual(link.get_attribute("href"), "https://home.dyxiguajun.dpdns.org/")
 
+    def assert_viewport_fits(self, width):
+        # Classic scrollbars reserve a stable gutter even before the page scrolls.
+        viewport, available, content = self.page.evaluate("""() => {
+            const root = document.documentElement;
+            return [innerWidth, Math.round(root.getBoundingClientRect().width), root.scrollWidth];
+        }""")
+        self.assertEqual(viewport, width)
+        self.assertEqual(content, available)
+
     def filtered_elements(self):
         return self.page.evaluate("""[...document.querySelectorAll('body, body *')]
             .filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
@@ -212,7 +221,7 @@ class WebTests(unittest.TestCase):
                     self.assertEqual(self.filtered_elements(), ['xg-nav'])
                     self.assertEqual(page.locator('#xg-nav').bounding_box(), nav)
                     self.assertEqual(page.locator('#extract-form').bounding_box(), form)
-                    self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+                    self.assert_viewport_fits(width)
                     self.assertEqual(page.eval_on_selector('.panel', 'el => getComputedStyle(el).backdropFilter'), 'none')
                 page.evaluate('''() => {
                   localStorage.removeItem('xigua-liquid-glass');
@@ -565,7 +574,7 @@ class WebTests(unittest.TestCase):
         page.fill("#video-url", BV)
         page.click("#extract-button")
         page.wait_for_selector("#subtitle")
-        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
+        self.assert_viewport_fits(320)
         self.assertEqual(page.evaluate("document.getAnimations().length"), 0)
         self.assertEqual(page.get_attribute("#video-title", "href"), VIDEO["url"])
         for target in (".xg-settings-toggle", "#track", "#video-title", "#copy-button", "#extract-button"):
