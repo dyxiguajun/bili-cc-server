@@ -59,8 +59,11 @@ jobs:
             --tmpfs /tmp:rw,nosuid,noexec,size=16m -v /var/lib/bili-cc \
             -p 127.0.0.1:18743:8000 local/bili-cc:test
           trap 'docker logs smoke; docker rm -fv smoke' EXIT
-          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:18743/healthz |
-            jq -e --arg v "$VERSION" '.status == "ok" and .service == "bili-cc" and .version == $v'
+          # Docker can accept and reset the first connection before Uvicorn binds.
+          curl -fsS --max-time 3 --retry 12 --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:18743/healthz -o "$RUNNER_TEMP/health.json"
+          jq -e --arg v "$VERSION" '.status == "ok" and .service == "bili-cc" and .version == $v' \
+            "$RUNNER_TEMP/health.json"
           curl -fsS http://127.0.0.1:18743/ -o "$RUNNER_TEMP/index.html"
           test -s "$RUNNER_TEMP/index.html"
       - name: Push the tested architecture and pull it back
